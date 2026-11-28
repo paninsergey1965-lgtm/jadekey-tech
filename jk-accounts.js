@@ -89,6 +89,54 @@ export function initJadeKeyAccounts(ctx) {
     return true;
   }
 
+  async function ownerProfile(uid = ctx.myUid()) {
+    if (!uid || uid !== ctx.myUid()) return null;
+    const token = await ctx.anonToken(false);
+    if (!token || ctx.myUid() !== uid) throw new Error('Войди в свой аккаунт');
+    try {
+      const doc = await ctx.fsReq('GET', 'jk2_clients/' + encodeURIComponent(uid) + '/profile/birth', token);
+      if (ctx.myUid() !== uid) throw new Error('Аккаунт изменился');
+      const p = Object.fromEntries(Object.entries(doc.fields || {}).map(([k,v]) => [k,v.stringValue]));
+      return p.name && p.bday && p.btime && p.btz ? p : null;
+    } catch (error) { if (error.status === 404) return null; throw error; }
+  }
+
+  function renderProfile(root, profile, registering) {
+    const uid = ctx.myUid();
+    const p = profile || {};
+    const form = document.createElement('form');
+    form.innerHTML = `<h3>Мои данные</h3>
+      <label class="lbl">Имя<input class="fld" name="name" maxlength="120" required value="${ctx.esc(p.name || '')}"></label>
+      <label class="lbl">Дата рождения<input class="fld" type="date" name="bday" max="${new Date().toLocaleDateString('sv-SE')}" required value="${ctx.esc(p.bday || '')}"></label>
+      <label class="lbl">Время рождения<input class="fld" type="time" name="btime" required value="${ctx.esc(p.btime || '')}"></label>
+      ${ctx.citySelect('jkBirthCity', p.btz)}
+      <label class="sub"><input type="checkbox" required ${profile ? 'checked' : ''}> Согласен на обработку имени, даты, времени и города рождения для персональных посланий.</label>
+      <div class="btns"><button class="btn main">${registering ? 'Далее' : 'Сохранить'}</button><button class="btn" type="button">Отмена</button></div>`;
+    const city = form.querySelector('select');
+    city.required = true;
+    city.options[0].textContent = 'Выбери город';
+    form.querySelector('[type="button"]').onclick = () => { activationPending = false; showForm(null); };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      const name = form.elements.name.value.trim();
+      if (!name) return ctx.toast('Введи имя');
+      if (busy || uid !== ctx.myUid()) return;
+      busy = true;
+      try {
+        const token = await ctx.anonToken(!uid);
+        const owner = ctx.myUid();
+        if (!token || !owner || (uid && uid !== owner)) throw new Error('Проверь аккаунт');
+        await ctx.fsReq('PATCH', 'jk2_clients/' + encodeURIComponent(owner) + '/profile/birth', token,
+          { name, bday: form.elements.bday.value, btime: form.elements.btime.value, btz: city.value, consentAt: Date.now() });
+        formMode = registering ? 'register' : null;
+        await display();
+        if (!registering) ctx.toast('Данные сохранены');
+      } catch (error) { ctx.toast(friendlyError(error), 6500); }
+      finally { busy = false; }
+    };
+    root.querySelector('#jkEmailForms').append(form);
+  }
+
   function renderForm(root) {
     const register = formMode === 'register';
     const reset = formMode === 'reset';
@@ -151,8 +199,15 @@ export function initJadeKeyAccounts(ctx) {
     const email = user?.email ? ctx.esc(user.email) : '';
     if (!accountUnknown) waitingForVerification = Boolean(ctx.resumeActivation && email && !user.emailVerified);
     if (email && formMode === 'register') formMode = null;
-    if (activationPending && user?.emailVerified && user.localId === ctx.myUid()) {
-      if (ctx.resumeActivation(user.localId)) activationPending = false;
+    let profile = null;
+    if ((activationPending || ['register','profile'].includes(formMode)) && user) {
+      try { profile = await ownerProfile(user.localId); }
+      catch (error) { if (sequence === displaySequence) ctx.toast(friendlyError(error)); return; }
+      if (sequence !== displaySequence) return;
+    }
+    if (activationPending && user?.emailVerified && !profile) formMode = 'profile';
+    if (activationPending && profile && user?.emailVerified && user.localId === ctx.myUid()) {
+      if (ctx.resumeActivation(user.localId, profile)) activationPending = false;
     }
     root.innerHTML = `<div class="h2">Аккаунт и сохранность камней</div>
       ${activationPending && !user?.emailVerified ? '<p class="sub"><b>Чтобы оживить камень, сначала подтверди почту.</b></p>' : ''}
@@ -184,7 +239,14 @@ export function initJadeKeyAccounts(ctx) {
     root.querySelector('#jkEmailChange')?.addEventListener('click', () => showForm('change'));
     root.querySelector('#jkEmailVerify')?.addEventListener('click', () => checkVerification());
     root.querySelector('#jkEmailResend')?.addEventListener('click', () => sendVerification());
-    if (!accountUnknown && formMode === 'change') renderEmailChangeForm(root);
+    if (user?.emailVerified && !accountUnknown && formMode !== 'profile') {
+      const edit = document.createElement('button');
+      edit.className = 'btn'; edit.textContent = 'Мои данные';
+      edit.onclick = () => showForm('profile');
+      root.querySelector('#jkEmailForms').before(edit);
+    }
+    if (!accountUnknown && (formMode === 'profile' || (formMode === 'register' && !profile))) renderProfile(root, profile, formMode === 'register');
+    else if (!accountUnknown && formMode === 'change') renderEmailChangeForm(root);
     else if (!accountUnknown && formMode) renderForm(root);
   }
 
@@ -288,6 +350,7 @@ export function initJadeKeyAccounts(ctx) {
       const originalUid = ctx.myUid();
       const before = await currentAccount();
       if (!idToken || !originalUid || (before && before.localId !== originalUid)) throw new Error('Не удалось проверить владельца');
+      if (!await ownerProfile(originalUid)) throw new Error('Заполни данные владельца');
       if (before?.email) throw new Error('К аккаунту уже привязана почта');
       // Email-enumeration protection rejects accounts:update for provider linking.
       // accounts:signUp with the existing ID token links credentials in place.
@@ -380,6 +443,6 @@ export function initJadeKeyAccounts(ctx) {
   }
 
   // No one-time email sign-in URL is needed for email/password accounts.
-  return { display, handleEmailReturn: async () => false, startLink, requestActivation, verifiedActivationSession,
+  return { ownerProfile, display, handleEmailReturn: async () => false, startLink, requestActivation, verifiedActivationSession,
     registerEmail, signIn, resetPassword, checkVerification, sendVerification, requestEmailChange };
 }
