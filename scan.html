@@ -150,6 +150,9 @@ body.love .gem{stroke:#ff8fb1}
 .catalog-note{font-size:12px;color:var(--mute);margin-top:7px;line-height:1.45}
 /* Owner-only view switch and isolated, read-only new-customer preview. */
 #vLive.preview-buyer #jkAccount{display:none}
+#lvHomeBox:not(:has(#lvMine .mine)) :is(#lvMineTitle,#lvMine){display:none}
+#lvAccountMenu{margin:22px 0}
+#lvAccountMenu>summary{cursor:pointer;padding:10px 0;color:var(--fg)}
 #vLive.preview-buyer #previewAccount,#vLive.preview-buyer #pvNotice{display:block}
 .preview-notice{display:none;margin:0 0 18px;padding:12px 14px;border-radius:12px;border:1px solid #65d5a84f;background:#65d5a812;color:var(--fg);font-size:14px;line-height:1.5}
 .preview-notice b{display:block;font-size:15px;margin-bottom:3px;color:var(--jade)}
@@ -424,18 +427,14 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
   <div class="page">
     <div id="lvHomeBox">
       <div class="role-switch" id="roleSwitch" style="display:none" aria-label="Режим сканера"><span>Режим:</span><button type="button" id="roleBuyer">Тест покупателя</button><button type="button" id="roleAdmin">Администратор</button></div>
-      <div id="pvNotice" class="preview-notice"><b>Тест нового покупателя</b>Так выглядит приложение на новом телефоне. Твои камни и почта здесь скрыты, но сохранены. В тесте ничего не регистрируется и не привязывается.</div>
+      <div id="pvNotice" class="preview-notice">Предпросмотр покупателя. Регистрация отключена.</div>
       <h1>Живой камень</h1>
-      <div class="sub">Купил камень JadeKey? Наведи на него телефон, выбери режим и имя — и камень будет каждый день открывать послание. Оживить можно только камни из магазина JadeKey.</div>
+      <div class="sub">Наведи камеру на камень.</div>
       <button class="btn main" id="lvStart">Найти камень</button>
-      <button class="btn" id="lvPaste" style="display:none;margin-top:10px">🎁 У меня есть ссылка-подарок</button>
-      <button class="btn" id="lvInstall" style="display:none;margin-top:10px">📲 Установить на телефон</button>
-      <div class="h2">Мои камни</div>
+
+      <div class="h2" id="lvMineTitle">Мои камни</div>
       <div id="lvMine"></div>
-      <div id="catalogAdminBox" style="display:none">
-        <button class="btn catalog-link" id="catalogEntry" type="button">Все камни JadeKey · каталог продавца</button>
-        <div class="catalog-note">Здесь можно посмотреть зарегистрированные и старые камни. Вход для владельца каталога.</div>
-      </div>
+      <details id="lvAccountMenu"><summary>Аккаунт</summary>
       <div id="jkAccount" style="margin-top:18px"></div>
       <div id="previewAccount">
         <div class="h2">Аккаунт и сохранность камней</div>
@@ -445,6 +444,8 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
         <button class="btn" id="pvReset" type="button">Забыли пароль?</button>
         <div id="pvForm" style="display:none"></div>
       </div>
+      <button class="btn" id="lvInstall" style="display:none;margin-top:10px">📲 Установить на телефон</button>
+      </details>
     </div>
     <div id="lvWiz" style="display:none">
       <div class="steps" id="lvSteps"></div>
@@ -1546,7 +1547,6 @@ function setAdmin(on) {
   document.body.classList.toggle('admin-view',isAdmin);
   $('nColl').style.display = isAdmin ? '' : 'none';
   $('nAdd').style.display = isAdmin ? '' : 'none';
-  $('catalogAdminBox').style.display = isAdmin ? '' : 'none';
   $('loveCalendarAdmin').style.display = isAdmin ? '' : 'none';
   $('loveCalendarAdmin').onclick = () => { if (isAdmin) openLoveCalendar({id:'expert-love'},{}); };
   if ($('clientsBtn')) $('clientsBtn').style.display = isAdmin ? '' : 'none';
@@ -4180,11 +4180,6 @@ async function deleteLive(s, tok) {
   await del(`${COLP}/${s.id}`); await del(`${COL}/${s.id}`); patchCache.delete(s.id);
 }
 
-$('lvPaste').onclick = () => {
-  const v = prompt('Вставь ссылку-подарок');
-  const m = v && /[?&]g=([\w-]+)\.([a-z0-9]+)/.exec(v);
-  if (m) openGift(m[1], m[2]); else if (v) toast('Это не ссылка-подарок');
-};
 let activationMatch = null;
 function startLiveWizard(activationUid, recognized, profile) {
   Object.assign(LV, { activationUid, recognized, ownerProfile: profile, step: 0, a: null, b: null, src: null, srcBack: null, hidden: false, mode: 'path', p: { name: profile.name, to: profile.name, consented: true }, busy: false, lock: false });
@@ -4197,6 +4192,7 @@ function startLiveWizard(activationUid, recognized, profile) {
   liveRender();
 }
 function requestWebActivation() {
+  $('lvAccountMenu').open = true;
   accountRecovery.requestActivation().catch(() => toast('Не удалось проверить почту. Попробуй ещё раз.'));
 }
 $('lvStart').onclick = () => {
@@ -5037,6 +5033,7 @@ function previewAccountForm(mode) {
   if (!buyerPreviewActive()) return;
   const meta = {register:['Создать аккаунт', true], login:['Войти', true], reset:['Отправить письмо', false]}[mode];
   if (!meta) return;
+  $('lvAccountMenu').open = true;
   const [caption, needPassword] = meta;
   $('pvForm').style.display = 'block';
   $('pvForm').innerHTML = `<b>${caption} · пример формы</b>
@@ -5101,7 +5098,6 @@ if (new URLSearchParams(location.search).has('love')) {
   document.title = 'JadeKey Love';
 }
 $('nColl').onclick = openCatalog;
-$('catalogEntry').onclick = openCatalog;
 $('nAdd').onclick = () => { if (addCtx && addCtx.edit) addCtx = {}; openAdd({}); };
 $('sheet').addEventListener('click', e => { if (e.target.id === 'sheet') hideSheet(); });
 
@@ -5279,7 +5275,6 @@ window.__coi.then(() => { loadModel(); liveInit(); });
 if (new URLSearchParams(location.search).has('test')) window.JKL = { memView, dayPill, showMem, showNY, showTal, showLuna, liveExtras, drawSide2, setAddMode, showPath, showTeaser, showFortune, showLove, LV, liveRender, liveDone, showFound };
 function liveInit() {
   if (inApp) {
-    $('lvPaste').style.display = '';
     $('lvStart').textContent = 'Оживить камень';
   }
   // universal links: a gift link tapped in Telegram/WhatsApp opens the app directly
