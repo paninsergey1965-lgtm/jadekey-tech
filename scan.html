@@ -844,7 +844,7 @@ H.AddAcceleration(b.a,b.r,this.curr.gravitators[m.Uranus].r,1.292024916781969E-8
 return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prototype,{OriginBody:{configurable:!0,enumerable:!0,get:function(){return this.originBody}},Time:{configurable:!0,enumerable:!0,get:function(){return this.curr.time}}});e.GravitySimulator=H;var kd=function(a,b,c){this.time=a;this.gravitators=b;this.bodies=c}},{}]},{},[1])(1)});
 </script>
 <script type="module">
-import { initJadeKeyAccounts } from './jk-accounts.js?v=20261128-verified-activation';
+import { initJadeKeyAccounts } from './jk-accounts.js?v=20261128-owner-profile';
 import { initJadeKeyAdmin } from './jk-admin.js?v=20261126-clients';
 import { initJadeKeySupport } from './jk-support.js?v=20261124-01';
 import { pipeline, RawImage, env } from './vendor/transformers.min.js';
@@ -2244,7 +2244,6 @@ async function showFound(r) {
   if (needsActivation) {
     $('activateFoundStone').onclick = () => {
       tab('live');
-      if (inApp) return $('lvStart').click();
       activationMatch = { id: r.stone.id, catalogId: s.id, g: r.stone.g };
       liveHome().catch(() => {});
       requestWebActivation();
@@ -3497,7 +3496,7 @@ function showTal(s, P) {
       <div class="tl-row"><span>${T('Камень дня', 'Stone of the day')}<b>${E ? G[4] : G[3]}</b></span><span style="text-align:right">${T('Цвет дня', 'Colour of the day')}<b>${E ? G[6] : G[5]}</b></span></div>
       <div class="tl-fav">${tone === 'bad' ? `${T('Сегодня мягко: день помогает', 'Gently today: the day helps with')} ${E ? G[10] : G[9]}, ${T('но не новым начинаниям', 'but not with new beginnings')}.` : `${T('День благоволит', 'The day favours')} ${E ? G[10] : G[9]}.`}</div></div>
     <div class="tl-rit">${T('Совет дня', 'Tip of the day')}: ${esc(upaya)}</div>
-    ${Z ? `<div class="tl-lord">${T('Твой знак', 'Your sign')} — <b>${E ? Z[1] : Z[0]}</b>, ${T('управитель', 'ruler')} — <b>${E ? TAL_GRAHA[Z[3]][1] : PN[Z[3]]}</b>, ${T('твой камень', 'your stone')} — <b>${E ? Z[5] : Z[4]}</b>.${Z[3] === vara ? ' ' + (tone === 'bad' ? T('Сегодня день твоей планеты — береги силы для своего.', 'Today is your planet\'s day — save your strength for what is yours.') : T('Сегодня день твоей планеты — твой день силы.', 'Today is your planet\'s day — your day of strength.')) : ''}</div>` : `<div class="tl-lord">${T('Укажи день рождения — и талисман узнает твой знак и твой камень.', 'Add your birthday and the talisman will know your sign and your stone.')}</div>`}
+    ${Z ? `<div class="tl-lord">${T('Твой знак', 'Your sign')} — <b>${E ? Z[1] : Z[0]}</b>, ${T('управитель', 'ruler')} — <b>${E ? TAL_GRAHA[Z[3]][1] : PN[Z[3]]}</b>, ${T('твой камень', 'your stone')} — <b>${E ? Z[5] : Z[4]}</b>.${Z[3] === vara ? ' ' + (tone === 'bad' ? T('Сегодня день твоей планеты — береги силы для своего.', 'Today is your planet\'s day — save your strength for what is yours.') : T('Сегодня день твоей планеты — твой день силы.', 'Today is your planet\'s day — your day of strength.')) : ''}</div>` : `<div class="tl-lord">${T('Укажи дату рождения в разделе «Живой» → «Мои данные».', 'Add your birthday and the talisman will know your sign and your stone.')}</div>`}
     <p class="sh-note" style="text-align:center;font-size:12px;opacity:.75">${T('Планеты дней недели, знаки и камни — по западной астрологической традиции.', 'Weekday planets, signs and stones follow the Western astrological tradition.')}</p>
     <div class="btns">${sndBtn()}${demoOk() ? `<button class="btn" id="tlNext">${T('Демо: завтра ›', 'Demo: tomorrow ›')}</button>` : ''}<button class="btn main" id="again">${T('Закрыть', 'Close')}</button></div>`);
   $('sheet').classList.add('tal'); fxRise(['✦', '·', '✧'], [G[7], '#d5c6ff', '#ffffff'], 24);
@@ -3838,6 +3837,13 @@ async function showLive(s, scanned) {
   const tier = s.mode === 'ny' ? 'luna' : s.mode, open = unlockedModes(tier), pick = ls.get('jk2_view_' + s.id);
   const view = open.includes(pick) ? pick : tier;
   const Q = Object.assign({}, P, { name: P.name || P.to || '', to: P.to || P.name || '' });
+  const viewer = myUid();
+  if (viewer && (viewer === p.recipient || (viewer === p.owner && !p.recipient))) {
+    try {
+      const profile = await accountRecovery.ownerProfile(viewer);
+      if (profile && viewer === myUid()) Object.assign(Q, profile, { to: profile.name });
+    } catch (_) { /* Existing stones can still open with their saved settings. */ }
+  }
   if (view === 'love') { openLoveCalendar(s, Q); return; }
   else if (view === 'luna') showLuna(s, Q);
   else if (view === 'fc') showFortune(s, Q);
@@ -3993,6 +3999,10 @@ function liveCollect() {
 }
 function liveForm() {
   const m = LV.mode, P = LV.p;
+  if (LV.ownerProfile && LV.recognized) {
+    $('lvForm').innerHTML = '<p class="sub">' + esc(P.name) + ' · ' + esc(LIVE_MODES[m]) + '</p>';
+    return;
+  }
   let f = '';
   if (m === 'tal' || m === 'luna') f = fld('lvName', m === 'luna' ? 'Как к тебе обращаться' : 'Имя владельца', P.name) + fld('lvBday', 'День рождения, по желанию', P.bday, 'date');
   else if (m === 'path') f = fld('lvName', 'Как к тебе обращаться', P.name) + fld('lvBday', 'Дата рождения, по желанию', P.bday, 'date') + fld('lvBtime', 'Время рождения, если знаешь', P.btime, 'time') + tzSelect('lvBtz', P.btz) + '<p class="sub" style="margin:6px 0 0">С датой рождения послания считаются по твоей Луне рождения.</p>' + (LV.recognized ? '' : fld('lvFrom', 'От кого, если это подарок', P.from));
@@ -4038,16 +4048,11 @@ async function liveSave() {
   let tok;
   try {
     let uid;
-    if (inApp) {
-      tok = await anonToken();
-      uid = myUid();
-    } else {
-      const session = await accountRecovery.verifiedActivationSession();
-      if (!session || session.uid !== LV.activationUid) {
-        throw new Error('Открой «Живой», войди с подтверждённой почтой и начни снова.');
-      }
-      ({ token: tok, uid } = session);
+    const session = await accountRecovery.verifiedActivationSession();
+    if (!session || session.uid !== LV.activationUid || !await accountRecovery.ownerProfile(session.uid)) {
+      throw new Error('Открой «Живой» и заполни данные своего аккаунта.');
     }
+    ({ token: tok, uid } = session);
     if (LV.recognized) {
       await loadStones();
       const { source, side, otherSides } = catalogActivation(LV.recognized);
@@ -4108,9 +4113,8 @@ function shareButtons(link, text) {
 }
 function giftText(mode, name) { return mode === 'fc' ? `${name}, тебе подарили камень с печеньем предсказаний. Открой ссылку и наведи телефон на камень.` : mode === 'path' ? `${name}, это твой камень пути. Открой ссылку и наведи телефон на камень.` : mode === 'tal' ? `${name}, это твой талисман. Открой ссылку и наведи телефон на камень.` : `${name}, тебе подарили живой камень. Открой ссылку и наведи телефон на камень.`; }
 function liveDone() {
-  $('lvDone').innerHTML = `<div class="shot"><img src="${LV.a.thumb}" alt=""><div><b>${esc(LV.toName)}</b><span>${LIVE_MODES[LV.mode]}${LV.b && !LV.hidden ? ' · две стороны' : ''}</span></div></div><p class="sub" style="margin-top:14px">Камень оживлён и теперь твой. Каждый день открывай «Сканер» и наводи телефон на камень.</p><div class="btns"><button class="btn main" id="lvHome">${LV.recognized ? 'К моим камням' : 'Готово'}</button>${inApp ? '<button class="btn" id="lvLinkEmail">Сохранить камень по почте</button>' : ''}</div>`;
+  $('lvDone').innerHTML = `<div class="shot"><img src="${LV.a.thumb}" alt=""><div><b>${esc(LV.toName)}</b><span>${LIVE_MODES[LV.mode]}${LV.b && !LV.hidden ? ' · две стороны' : ''}</span></div></div><p class="sub" style="margin-top:14px">Камень оживлён и теперь твой. Каждый день открывай «Сканер» и наводи телефон на камень.</p><div class="btns"><button class="btn main" id="lvHome">${LV.recognized ? 'К моим камням' : 'Готово'}</button></div>`;
   $('lvHome').onclick = liveHome;
-  if ($('lvLinkEmail')) $('lvLinkEmail').onclick = () => accountRecovery.startLink();
 }
 async function liveHome() {
   stopCam(); LV.busy = false;
@@ -4181,8 +4185,8 @@ $('lvPaste').onclick = () => {
   if (m) openGift(m[1], m[2]); else if (v) toast('Это не ссылка-подарок');
 };
 let activationMatch = null;
-function startLiveWizard(activationUid = null, recognized = null) {
-  Object.assign(LV, { activationUid, recognized, step: 0, a: null, b: null, src: null, srcBack: null, hidden: false, mode: 'path', p: {}, busy: false, lock: false });
+function startLiveWizard(activationUid, recognized, profile) {
+  Object.assign(LV, { activationUid, recognized, ownerProfile: profile, step: 0, a: null, b: null, src: null, srcBack: null, hidden: false, mode: 'path', p: { name: profile.name, to: profile.name, consented: true }, busy: false, lock: false });
   if (recognized) {
     const { source, side, otherSides } = catalogActivation(recognized);
     Object.assign(LV, { step: 2, a: { thumb: source.thumb || side.thumb || '' }, src: source,
@@ -4195,7 +4199,6 @@ function requestWebActivation() {
   accountRecovery.requestActivation().catch(() => toast('Не удалось проверить почту. Попробуй ещё раз.'));
 }
 $('lvStart').onclick = () => {
-  if (inApp) return startLiveWizard();
   if (buyerPreviewActive()) {
     previewAccountForm('register');
     $('pvForm').scrollIntoView({ block: 'start' });
@@ -5037,6 +5040,7 @@ function previewAccountForm(mode) {
   $('pvForm').style.display = 'block';
   $('pvForm').innerHTML = `<b>${caption} · пример формы</b>
     <p class="sub">Это безопасный просмотр. Поля здесь неактивны, письма не отправляются. Настоящую регистрацию проверяем на отдельном устройстве.</p>
+    ${mode === 'register' ? '<label>Имя</label><input disabled><label>Дата рождения</label><input type="date" disabled><label>Время рождения</label><input type="time" disabled><label>Город рождения</label><input disabled>' : ''}
     <label>Электронная почта</label><input type="email" disabled placeholder="name@example.com">
     ${needPassword ? '<label>Пароль (не менее 8 символов)</label><input type="password" disabled placeholder="••••••••">' : ''}
     <button class="btn" id="pvFormClose" type="button">Закрыть пример</button>`;
@@ -5235,12 +5239,13 @@ if (JadeNfc || /Android/i.test(navigator.userAgent)) {
 const accountRecovery = initJadeKeyAccounts({
   firebaseKey: FS.key, project: FS.project, anonToken, myUid, fsReq, esc, toast, loadStones, liveHome,
   getStones: () => stones, isNative: inApp, showLiveTab: () => tab('live'),
-  resumeActivation: inApp ? null : uid => {
+  citySelect: tzSelect,
+  resumeActivation: (uid, profile) => {
     if (!$('vLive').classList.contains('on')) return false;
     const match = activationMatch;
     activationMatch = null;
     if (!match) return true;
-    try { startLiveWizard(uid, match); }
+    try { startLiveWizard(uid, match, profile); }
     catch (error) { toast(error.message, 6000); }
     return true;
   },
