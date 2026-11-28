@@ -1440,9 +1440,10 @@ const FS = ['jadekey-test.web.app', 'jadekey-test.firebaseapp.com'].includes(loc
   : { project: 'jadekey-46f37', key: 'AIzaSyCmc4qJFC0rkFvcz7ZBG42ApnZfCcrrT20' };
 const BASE = `https://firestore.googleapis.com/v1/projects/${FS.project}/databases/(default)/documents`;
 const COL = 'jk2_stones', COLP = 'jk2_patches', COL_OLD = 'stones';
-function fsVal(v) {
+function fsVal(v, field) {
   if (v === null || v === undefined) return { nullValue: null };
   if (typeof v === 'string') return { stringValue: v };
+  if (field === 'consentAt' && Number.isSafeInteger(v)) return { integerValue: String(v) };
   if (typeof v === 'number') return { doubleValue: v };
   if (typeof v === 'boolean') return { booleanValue: v };
   return { stringValue: String(v) };
@@ -1464,7 +1465,7 @@ async function fsCall(url, opt) {
   if (!r.ok || j.error) throw new Error((j.error && (j.error.message || j.error.status)) || ('HTTP ' + r.status));
   return j;
 }
-const fsFields = d => ({ fields: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, fsVal(v)])) });
+const fsFields = d => ({ fields: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, fsVal(v, k)])) });
 async function fsList(col, mask = []) {
   const out = []; let tok = '';
   do {
