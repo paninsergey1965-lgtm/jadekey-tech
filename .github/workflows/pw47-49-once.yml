@@ -1,0 +1,58 @@
+name: Reset three confirmed PW test stones
+on:
+  push:
+    branches: [maintenance/pw47-49-20261128]
+    paths: ['.github/workflows/pw47-49-once.yml']
+permissions: {}
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    steps:
+      - run: python -m pip install --quiet google-cloud-firestore
+      - name: Verify identifiers and commit catalog changes together
+        env:
+          FIREBASE_SA: ${{ secrets.FIREBASE_SA }}
+        run: |
+          python - <<'PY'
+          import json,os
+          import google.auth.transport.requests
+          from google.oauth2 import service_account
+          from google.cloud import firestore
+          p='jadekey-46f37'
+          cred=service_account.Credentials.from_service_account_info(json.loads(os.environ['FIREBASE_SA']))
+          if cred.project_id!=p: raise ValueError('Unexpected project')
+          db=firestore.Client(project=p,credentials=cred)
+          stones=db.collection('jk2_stones'); patches=db.collection('jk2_patches'); profiles=db.collection('jk2_private')
+          items=[
+           ('L15','PW47','QGxSzyAZwyoKHfQiHzzt','JKsBFr0qgvNREDk7VsMn','f1ycCUf58KJEVFVkUFY3'),
+           ('L25','PW48','0DjjwkaR2kflqOIyD4b7','2Jg0wwOH5HwNs9b9iWhd','aaw5CyMCwJeqaNlSThoK'),
+           ('L9','PW49','dRwlhKqTIcTQpgfNPhZ2','h8UWc2TNCFhRYAVaNdtq','VYPthwpjYUm24iCqN6O5')]
+          @firestore.transactional
+          def reset(tx):
+              changes=[]; deletes=[]
+              def data(ref):
+                  row=ref.get(transaction=tx)
+                  if not row.exists: raise ValueError('Missing required document')
+                  return row.to_dict()
+              for old,new,root,side,copy in items:
+                  live='live_'+root
+                  for key in ['name','jk']:
+                      if list(stones.where(key,'==',new).limit(1).stream(transaction=tx)): raise ValueError('PW number occupied')
+                  for base,child in [(root,side),(live,copy)]:
+                      if {s.id for s in stones.where('of','==',base).stream(transaction=tx)}!={child}:raise ValueError('Face set changed')
+                  r,b,l,c=[data(stones.document(x)) for x in [root,side,live,copy]]
+                  if r.get('shopState')!='sold' or r['name']!=old or b['name']!=old or r.get('mode') or b.get('mode') or l.get('catalogId')!=root:raise ValueError('Catalog changed')
+                  if {s.id for s in stones.where('catalogId','==',root).stream(transaction=tx)}!={live}:raise ValueError('Activation set changed')
+                  for orig,dup,oid,did in [(r,l,root,live),(b,c,side,copy)]:
+                      if not orig.get('thumb') or not orig.get('g') or orig['g']!=dup.get('g'):raise ValueError('Descriptor mismatch')
+                      pp=data(patches.document(oid));qq=data(patches.document(did))
+                      if not pp.get('p') or any(pp.get(k)!=qq.get(k) for k in ['idx','p','sc']):raise ValueError('Registration data differs')
+                      changes.append((stones.document(oid),{'name':new,'buy':'love'}))
+                      deletes.extend([stones.document(did),patches.document(did)])
+                  data(profiles.document(live))
+                  deletes.append(profiles.document(live))
+              for ref,fields in changes: tx.update(ref,fields)
+              for ref in deletes: tx.delete(ref)
+          reset(db.transaction())
+          print('COMMITTED: L15 to PW47, L25 to PW48, L9 to PW49. Original registration images preserved.')
+          PY
