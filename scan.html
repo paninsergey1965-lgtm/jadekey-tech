@@ -2235,8 +2235,11 @@ async function showFound(r) {
   if (s.love && s.love.to) { loveShift = 0; showLove(s); return; }
   const needsActivation = r.state === 'found' && !s.of && !s.consumed && !r.stone.mode && !r.stone.consumed && (!s.shopState || s.shopState === 'sold');
   const instruction = 'Камень найден. Оживи его, чтобы получать послания.';
-  const activation = needsActivation ? '<p class="sh-note">' + instruction + '</p><button type="button" class="btn main" id="activateFoundStone">Оживить камень</button>' : '';
-  sheet(stoneCard(s, 'found', `<div class="sh-meta">Совпало ${r.res.inl.length} участков рисунка (${pct}% камня)</div><div id="ownerLn"></div><div class="rows">${contactRows(s.contacts)}</div>${activation}<div class="btns"><button class="btn${needsActivation ? '' : ' main'}" id="again">Сканировать ещё</button></div>`));
+  const awaitingPayment = !s.mode && (s.shopState === 'available' || s.shopState === 'reserved');
+  const activation = needsActivation
+    ? '<p class="sh-note">' + instruction + '</p><button type="button" class="btn main" id="activateFoundStone">Оживить камень</button>'
+    : awaitingPayment ? '<p class="sh-note">Камень узнан. После оплаты его можно будет оживить.</p>' : '';
+  sheet(stoneCard(s, 'found', `<div class="sh-meta">Совпало ${r.res.inl.length} участков рисунка (${pct}% камня)</div><div id="ownerLn"></div><div class="rows">${contactRows(s.contacts)}</div>${activation}<div class="btns"><button class="btn${needsActivation ? '' : ' main'}" id="again">${awaitingPayment ? 'Закрыть' : 'Сканировать ещё'}</button></div>`));
   bindRows(); $('again').onclick = hideSheet;
   if (needsActivation) {
     $('activateFoundStone').onclick = () => {
