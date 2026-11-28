@@ -2,7 +2,9 @@
 // Env: YOOKASSA_SHOP_ID, YOOKASSA_SECRET_KEY, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 // Optional: FIREBASE_SA — Firebase service-account JSON (whole file, or base64 of it).
 //   With it, a paid mode change (up:<from>-<to> with a stone id) is applied to the stone automatically.
-// POST {id,name,phone,email,delivery,address,comment} -> {paymentUrl}
+// Catalog checkout also requires DADATA_API_TOKEN and CDEK_CLIENT_ID/CDEK_CLIENT_SECRET.
+// POST {action:"delivery-options", deliveryTarget, query} -> selectable delivery addresses.
+// POST catalog-stone resolves deliveryRef before creating payment.
 // POST from YooKassa {event,object} -> Telegram notification (payment re-checked via API)
 
 // Catalog lives on the site: https://jadekey.tech/shop/items.json  ({id: {name, price}})
@@ -53,14 +55,109 @@ async function settleStone(payment) {
   }
 }
 
+// Delivery references are verified by the server before contacting YooKassa.
+const DADATA_URL = 'https://suggestions.dadata.ru/suggestions/api/4_1/rs/';
+const CDEK_URL = 'https://api.cdek.ru/v2/';
+const ADDRESS_ID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const POINT_CODE = /^[a-z0-9-]{3,20}$/i;
+const POSTCODE = /^[1-9]\d{5}$/;
+const ADDRESS_UNAVAILABLE = 'Проверка доставки временно недоступна. Попробуйте ещё раз.';
+let cdekAuth;
+
+async function deliveryJSON(url, options) {
+  const response = await fetch(url, { ...options, signal: AbortSignal.timeout(5000) });
+  if (!response.ok) throw new Error('Delivery provider unavailable');
+  return response.json();
+}
+
+function dadata(method, body) {
+  const token = process.env.DADATA_API_TOKEN;
+  if (!token) throw new Error('Address verification is not configured');
+  return deliveryJSON(DADATA_URL + method, {
+    method: 'POST', headers: { Authorization: 'Token ' + token, 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify(body)
+  });
+}
+
+function addressOption(suggestion) {
+  const data = suggestion?.data;
+  if (!data || data.country_iso_code !== 'RU' || !POSTCODE.test(data.postal_code || '') ||
+      !ADDRESS_ID.test(data.house_fias_id || '') || !data.house ||
+      (data.fias_actuality_state != null && String(data.fias_actuality_state) !== '0') ||
+      !(data.city || data.settlement || data.area || data.region)) return null;
+  const apartment = Boolean(data.flat && ADDRESS_ID.test(data.flat_fias_id || ''));
+  // Keep only complete houses and exact apartments, never streets or approximate matches.
+  if (data.flat && !apartment) return null;
+  const ref = apartment ? data.flat_fias_id : data.house_fias_id;
+  const full = String(suggestion.unrestricted_value || suggestion.value || '').trim();
+  if (!full) return null;
+  const label = full.startsWith(data.postal_code) ? full : data.postal_code + ', ' + full;
+  return label.length <= 200 ? { ref, label, apartment } : null;
+}
+
+async function cdekPoints(filter) {
+  if (!process.env.CDEK_CLIENT_ID || !process.env.CDEK_CLIENT_SECRET) {
+    throw new Error('Pickup verification is not configured');
+  }
+  if (!cdekAuth || cdekAuth.expires <= Date.now()) {
+    const body = new URLSearchParams({ grant_type: 'client_credentials',
+      client_id: process.env.CDEK_CLIENT_ID, client_secret: process.env.CDEK_CLIENT_SECRET });
+    const response = await deliveryJSON(CDEK_URL + 'oauth/token', { method: 'POST', body });
+    if (!response.access_token) throw new Error('Pickup authorization unavailable');
+    cdekAuth = { token: response.access_token, expires: Date.now() + Math.max(0, Number(response.expires_in || 60) - 30) * 1000 };
+  }
+  const query = new URLSearchParams({ country_code: 'RU', type: 'PVZ', is_handout: 'true', ...filter });
+  const records = await deliveryJSON(CDEK_URL + 'deliverypoints?' + query, { headers: { Authorization: 'Bearer ' + cdekAuth.token } });
+  if (!Array.isArray(records)) throw new Error('Pickup list unavailable');
+  return records.flatMap(point => {
+    const location = point.location;
+    if (!POINT_CODE.test(point.code || '') || location?.country_code !== 'RU' || !location.city || !location.address || point.is_handout === false) return [];
+    const label = [location.postal_code, location.city, location.address, 'ПВЗ ' + point.code].filter(Boolean).join(', ');
+    return label.length <= 200 ? [{ ref: point.code, label }] : [];
+  });
+}
+
+async function suggestDelivery(b) {
+  const query = s(b.query, 200);
+  if (b.deliveryTarget === 'point') {
+    const filter = POSTCODE.test(query) ? { postal_code: query } :
+      POINT_CODE.test(query) ? { code: query.toUpperCase() } : null;
+    if (!filter) return [400, { message: 'Укажите шестизначный индекс или код пункта СДЭК.' }];
+    return [200, { options: (await cdekPoints(filter)).slice(0, 20) }];
+  }
+  if (query.length < 4) return [200, { options: [] }];
+  const result = await dadata('suggest/address', { query, count: 10, locations: [{ country: 'Россия' }] });
+  const options = (result.suggestions || []).map(addressOption).filter(Boolean);
+  return [200, { options: [...new Map(options.map(option => [option.ref, option])).values()] }];
+}
+
+async function verifyDelivery(b) {
+  const ref = String(b.deliveryRef || '').trim();
+  if (b.delivery === 'cdek' && b.deliveryTarget === 'point') {
+    if (!POINT_CODE.test(ref)) return null;
+    const point = (await cdekPoints({ code: ref.toUpperCase() })).find(option => option.ref.toUpperCase() === ref.toUpperCase());
+    return point?.label || null;
+  }
+  if (b.deliveryTarget !== 'address' || !ADDRESS_ID.test(ref)) return null;
+  const result = await dadata('findById/address', { query: ref, count: 1 });
+  const option = (result.suggestions || []).map(addressOption).find(item => item && item.ref.toLowerCase() === ref.toLowerCase());
+  return option && (option.apartment || b.noApartment === true) ? option.label : null;
+}
+
 async function payStone(b) {
   const { sid, mode, attempt } = b;
   if (!/^[A-Za-z0-9]{20}$/.test(sid || '') || !Object.hasOwn(STONE_PRICES, mode) ||
       !/^[a-f0-9-]{36}$/.test(attempt || '')) return [400, { message: 'Некорректный заказ.' }];
   if (!s(b.name,80) || !s(b.phone,30) || !/^\S+@\S+\.\S+$/.test(s(b.email,100)) ||
-      !['post','cdek'].includes(b.delivery) || !s(b.address,200) || !b.termsAccepted) {
+      !['post','cdek'].includes(b.delivery) || !b.termsAccepted) {
     return [400,{ message:'Заполните контактные данные, доставку и согласие.' }];
   }
+  let address;
+  try { address = await verifyDelivery(b); }
+  catch (_) { return [503, { message: ADDRESS_UNAVAILABLE }]; }
+  if (!address) return [400, { message: 'Выберите полный адрес с индексом и домом или действующий пункт СДЭК.' }];
+  b = { ...b, address };
+
   let doc = await fs('GET', '/jk2_stones/' + sid);
   const code = [field(doc,'jk'),field(doc,'name')].find(x => /^L[ -]?\d+$/i.test(x.trim()));
   const configured = JSON.parse(field(doc,'shopPrices') || '{}');
@@ -276,7 +373,12 @@ module.exports.handler = async (event) => {
   let b = {};
   try { b = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString() : event.body || '{}'); } catch (e) {}
   try {
-    const [code, res] = b.event ? await webhook(b) : await pay(b);
+    let result;
+    if (b.action === 'delivery-options') {
+      try { result = await suggestDelivery(b); }
+      catch (_) { result = [503, { message: ADDRESS_UNAVAILABLE }]; }
+    } else result = b.event ? await webhook(b) : await pay(b);
+    const [code, res] = result;
     return { statusCode: code, headers: cors, body: typeof res === 'string' ? res : JSON.stringify(res) };
   } catch (e) {
     return { statusCode: 500, headers: cors, body: JSON.stringify({ message: 'Ошибка сервера. Попробуйте ещё раз.' }) };

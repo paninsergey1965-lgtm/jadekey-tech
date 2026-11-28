@@ -63,6 +63,10 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
 .md small{grid-column:2/4;color:var(--mute);font-size:13px}
 .md:has(input:checked){border-color:var(--ink);outline:1px solid var(--ink)}
 .md:focus-within{outline:2px solid var(--red)}
+.delivery-options{display:grid;gap:5px;margin:.4rem 0}
+.delivery-option{background:transparent;color:var(--ink);text-align:left;border:1px solid var(--line,#ccc);padding:.55rem .7rem;font:inherit;cursor:pointer}
+.delivery-option:focus-visible,.delivery-option:hover{border-color:var(--ink)}
+.delivery-check[hidden]{display:none}
 </style><link rel="stylesheet" href="/shop/product-refresh.css?v=2"><link rel="stylesheet" href="/shop/maison-product.css?v=1"></head><body>
 <header class="top"><div><a class="cap l" href="/shop/?v=inventory4#catalog">Каталог</a><a class="mark" href="/shop/?v=inventory4#catalog">JADE<b>KEY</b></a><a class="cap r" href="/scan.html">Сканер</a></div></header>
 
@@ -75,20 +79,23 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
   <label>Имя<input name="name" autocomplete="name" required></label>
   <label>Телефон — напишем в Telegram или WhatsApp<input name="phone" type="tel" autocomplete="tel" required></label>
   <label>Эл. почта — для чека<input name="email" type="email" autocomplete="email" required></label>
-  <label>Доставка<select name="delivery" required><option value="cdek">СДЭК по России — доставка включена</option><option value="post">Почта России — доставка включена</option></select></label>
-  <label id="adr">Адрес, индекс или пункт СДЭК<textarea required name="address" rows="2" autocomplete="street-address"></textarea></label>
+  <label>Доставка<select name="delivery" required><option value="cdek">СДЭК курьером — доставка включена</option><option value="cdek-point">Пункт выдачи СДЭК — доставка включена</option><option value="post">Почта России — доставка включена</option></select></label>
+  <label><span id="delivery-query-label">Город, улица, дом и квартира</span><input name="addressSearch" autocomplete="off" maxlength="200" aria-describedby="delivery-status"></label>
+  <p id="delivery-status" class="agree" role="status">Начните с города или посёлка.</p>
+  <div id="delivery-options" class="delivery-options" aria-label="Варианты адреса"></div>
+  <label class="pdok delivery-check" id="no-apartment" hidden><input type="checkbox" name="noApartment"><span>В этом адресе нет квартиры или офиса</span></label>
   <label>Комментарий (необязательно)<textarea name="comment" rows="2"></textarea></label>
-  <p class="agree" id="checkout-hint">Чтобы поставить галочку, заполните имя, телефон, электронную почту и адрес доставки или пункт СДЭК.</p>
+  <p class="agree" id="checkout-hint">Заполните контакты и выберите адрес доставки из списка.</p>
   <label class="pdok"><input type="checkbox" name="termsAccepted" value="1" disabled required aria-describedby="service-note"><span>Принимаю <a href="/shop/oferta.html#digital-service" target="_blank" rel="noopener">условия покупки и работы сервиса JADEKEY</a>. С <a href="/privacy.html" target="_blank" rel="noopener">политикой конфиденциальности</a> ознакомлен(а).</span></label>
   <p class="agree" id="service-note">Для активации камня, сканирования и получения послания нужен интернет. В работе сервиса возможны временные перерывы.</p>
   <p class="agree"><a href="/shop/delivery.html" target="_blank" rel="noopener">Доставка и возврат</a></p>
   <p class="err" id="err" role="alert"></p>
   <button class="btn" id="go" type="submit" disabled>Оплатить</button>
 </form>
-<script src="/shop/checkout-fields.js"></script>
+<script src="/shop/checkout-fields.js?v=verified-delivery-1"></script>
 <script>
 (() => {
-  const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go'), adr = document.getElementById('adr');
+  const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
   const PR = {"fc": 1900, "love": 2900, "luna": 3500, "tal": 4200, "path": 5500}, NM = {"fc": "Печенье", "luna": "Луна", "love": "Love", "tal": "Талисман", "path": "Путь"}, fmt = n => n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
   document.querySelector('#modes input[value="love"]').checked = true;
   const sid = new URLSearchParams(location.search).get('s');
@@ -115,23 +122,22 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
   let label = '';
   const upd = () => { const m = mode(); label = 'Оплатить ' + fmt(PR[m]) + ' ₽ · ' + NM[m]; go.textContent = label; document.getElementById('pr').textContent = fmt(PR[m]) + ' ₽'; };
   document.getElementById('modes').onchange = upd; upd();
-  const sync = () => { adr.style.display = f.delivery.value === 'pickup' ? 'none' : ''; };
-  f.delivery.onchange = sync; sync();
-  const checkout = setupCheckoutFields(f, go);
+  const checkout = setupCheckoutFields(f, go, service);
   f.onsubmit = async (e) => {
     e.preventDefault(); err.textContent = '';
     if (!checkout.ready()) return;
-    const d = Object.fromEntries(new FormData(f)); d.id = 'catalog-stone'; d.sid = sid; d.mode = mode(); d.displayedPrice = PR[d.mode];
+    const d = { ...Object.fromEntries(new FormData(f)), ...checkout.delivery(), id: 'catalog-stone', sid, mode: mode() };
+    delete d.addressSearch;
+    d.displayedPrice = PR[d.mode];
     const storageKey = 'jk-shop-attempt:' + sid;
     let attempt = sessionStorage.getItem(storageKey);
     if (!attempt) { attempt = crypto.randomUUID(); sessionStorage.setItem(storageKey,attempt); }
     d.attempt = attempt;
     if (!d.name.trim() || !d.phone.trim() || !/^\S+@\S+\.\S+$/.test(d.email)) { err.textContent = 'Заполните имя, телефон и почту — на неё придёт чек.'; return; }
-    if (d.delivery !== 'pickup' && !d.address.trim()) { err.textContent = 'Укажите адрес доставки.'; return; }
 
     checkout.setBusy(true); go.textContent = 'Переходим к оплате…';
     try {
-      const r = await fetch('https://functions.yandexcloud.net/d4eif8g25o2652dmff0v', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+      const r = await fetch(service, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
       const j = await r.json();
       if (j.newAttempt) sessionStorage.removeItem(storageKey);
       if (j.paymentUrl) { location.href = j.paymentUrl; return; }
