@@ -38,6 +38,9 @@ a{color:inherit;text-decoration:none}img{display:block;max-width:100%}
 .inc{margin-top:22px;border-top:1px solid var(--line);padding-top:18px;font-size:14px;color:var(--mute)}
 .inc li{margin:4px 0 0 18px}
 form{margin-top:28px;display:grid;gap:12px}
+.delivery-address{min-width:0;border:0}
+.delivery-address legend{margin-bottom:8px}
+.address-grid,.address-unit:not([hidden]){display:grid;gap:12px}
 label{display:grid;gap:5px;font:500 11px/1.3 var(--cap);letter-spacing:.12em;text-transform:uppercase;color:var(--mute)}
 input,select,textarea{font:400 16px/1.4 var(--serif);color:var(--ink);border:1px solid var(--line);border-radius:0;padding:12px;background:#fff;width:100%;-webkit-appearance:none}
 input:focus,select:focus,textarea:focus{outline:1.5px solid var(--ink);outline-offset:-1px}
@@ -75,10 +78,26 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
   <label>Имя<input name="name" autocomplete="name" required></label>
   <label>Телефон — напишем в Telegram или WhatsApp<input name="phone" type="tel" autocomplete="tel" required></label>
   <label>Эл. почта — для чека<input name="email" type="email" autocomplete="email" required></label>
-  <label>Доставка<select name="delivery" required><option value="cdek">СДЭК по России — доставка включена</option><option value="post">Почта России — доставка включена</option></select></label>
-  <label id="adr">Адрес, индекс или пункт СДЭК<textarea required name="address" rows="2" autocomplete="street-address"></textarea></label>
+  <label>Доставка<select name="delivery" required><option value="cdek">СДЭК курьером</option><option value="cdek-point">Пункт выдачи СДЭК</option><option value="post">Почта России</option></select></label>
+  <fieldset class="delivery-address">
+    <legend id="address-title">Адрес доставки</legend>
+    <div class="address-grid">
+      <label>Почтовый индекс (6 цифр)<input name="postalCode" inputmode="numeric" autocomplete="shipping postal-code" pattern="[0-9]{6}" required></label>
+      <label>Город или населённый пункт<input name="city" autocomplete="shipping address-level2" maxlength="70" required></label>
+      <label>Улица, проезд или микрорайон<input name="street" maxlength="80" required></label>
+      <label>Дом, корпус или строение<input name="house" maxlength="30" placeholder="Например, 41, корп. 2" required></label>
+      <div class="address-unit" id="address-unit">
+        <label>Тип адреса<select name="addressType" required><option value="apartment">Квартира</option><option value="house">Частный дом</option></select></label>
+        <div class="address-unit" id="apartment-fields">
+          <label>Квартира<input name="apartment" autocomplete="shipping address-line2" maxlength="15" required></label>
+          <label>Подъезд<input name="entrance" maxlength="15" placeholder="Номер или «без номера»" required></label>
+        </div>
+      </div>
+    </div>
+    <input type="hidden" name="address">
+  </fieldset>
   <label>Комментарий (необязательно)<textarea name="comment" rows="2"></textarea></label>
-  <p class="agree" id="checkout-hint">Чтобы поставить галочку, заполните имя, телефон, электронную почту и адрес доставки или пункт СДЭК.</p>
+  <p class="agree" id="checkout-hint" aria-live="polite"></p>
   <label class="pdok"><input type="checkbox" name="termsAccepted" value="1" disabled required aria-describedby="service-note"><span>Принимаю <a href="/shop/oferta.html#digital-service" target="_blank" rel="noopener">условия покупки и работы сервиса JADEKEY</a>. С <a href="/privacy.html" target="_blank" rel="noopener">политикой конфиденциальности</a> ознакомлен(а).</span></label>
   <p class="agree" id="service-note">Для активации камня, сканирования и получения послания нужен интернет. В работе сервиса возможны временные перерывы.</p>
   <p class="agree"><a href="/shop/delivery.html" target="_blank" rel="noopener">Доставка и возврат</a></p>
@@ -88,7 +107,7 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
 <script src="/shop/checkout-fields.js"></script>
 <script>
 (() => {
-  const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go'), adr = document.getElementById('adr');
+  const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
   const PR = {"fc": 1900, "love": 2900, "luna": 3500, "tal": 4200, "path": 5500}, NM = {"fc": "Печенье", "luna": "Луна", "love": "Love", "tal": "Талисман", "path": "Путь"}, fmt = n => n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
   document.querySelector('#modes input[value="love"]').checked = true;
   const sid = new URLSearchParams(location.search).get('s');
@@ -115,19 +134,60 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
   let label = '';
   const upd = () => { const m = mode(); label = 'Оплатить ' + fmt(PR[m]) + ' ₽ · ' + NM[m]; go.textContent = label; document.getElementById('pr').textContent = fmt(PR[m]) + ' ₽'; };
   document.getElementById('modes').onchange = upd; upd();
-  const sync = () => { adr.style.display = f.delivery.value === 'pickup' ? 'none' : ''; };
-  f.delivery.onchange = sync; sync();
+  const fields = f.elements;
+  const addressTitle = document.getElementById('address-title');
+  const addressUnit = document.getElementById('address-unit');
+  const apartmentFields = document.getElementById('apartment-fields');
+  const checkoutHint = document.getElementById('checkout-hint');
+  const value = name => fields[name].value.trim();
+
+  function syncAddress() {
+    const cdekPoint = value('delivery') === 'cdek-point';
+    const apartment = !cdekPoint && value('addressType') === 'apartment';
+    addressUnit.hidden = cdekPoint;
+    apartmentFields.hidden = !apartment;
+    fields.addressType.disabled = cdekPoint;
+    fields.apartment.disabled = fields.entrance.disabled = !apartment;
+    addressTitle.textContent = cdekPoint ? 'Адрес пункта выдачи СДЭК' : 'Адрес доставки';
+
+    const [postalCode, city, street, house, flat, entrance] =
+      ['postalCode', 'city', 'street', 'house', 'apartment', 'entrance'].map(value);
+    const addressParts = [postalCode, city, street, 'д. ' + house];
+    if (apartment) addressParts.push('кв. ' + flat, 'подъезд ' + entrance);
+    if (cdekPoint) addressParts.unshift('Пункт выдачи СДЭК');
+    const address = addressParts.join(', ');
+    const complete = /^[0-9]{6}$/.test(postalCode) && /\p{L}/u.test(city) &&
+      /[\p{L}\d]/u.test(street) && /\d/.test(house) &&
+      (!apartment || (/\d/.test(flat) && (/\d/.test(entrance) || /^без номера$/i.test(entrance))));
+    fields.address.value = complete && address.length <= 200 ? address : '';
+    const hint = complete && !fields.address.value
+      ? 'Сократите адрес до 200 символов. Используйте общепринятые сокращения.'
+      : 'Для оплаты заполните имя, телефон, почту и ' + (
+        cdekPoint ? 'полный адрес пункта СДЭК с индексом из 6 цифр.'
+          : apartment ? 'адрес с индексом из 6 цифр, номером квартиры и подъездом.'
+            : 'адрес дома с индексом из 6 цифр.');
+    if (checkoutHint.textContent !== hint) checkoutHint.textContent = hint;
+  }
+  for (const event of ['input', 'change', 'focusin']) f.addEventListener(event, syncAddress);
+  window.addEventListener('pageshow', syncAddress);
+  syncAddress();
   const checkout = setupCheckoutFields(f, go);
   f.onsubmit = async (e) => {
     e.preventDefault(); err.textContent = '';
+    syncAddress();
     if (!checkout.ready()) return;
-    const d = Object.fromEntries(new FormData(f)); d.id = 'catalog-stone'; d.sid = sid; d.mode = mode(); d.displayedPrice = PR[d.mode];
+    const d = {
+      id: 'catalog-stone', sid, mode: mode(),
+      name: value('name'), phone: value('phone'), email: fields.email.value,
+      delivery: value('delivery') === 'cdek-point' ? 'cdek' : value('delivery'),
+      address: value('address'), comment: value('comment'), termsAccepted: fields.termsAccepted.value
+    };
+    d.displayedPrice = PR[d.mode];
     const storageKey = 'jk-shop-attempt:' + sid;
     let attempt = sessionStorage.getItem(storageKey);
     if (!attempt) { attempt = crypto.randomUUID(); sessionStorage.setItem(storageKey,attempt); }
     d.attempt = attempt;
     if (!d.name.trim() || !d.phone.trim() || !/^\S+@\S+\.\S+$/.test(d.email)) { err.textContent = 'Заполните имя, телефон и почту — на неё придёт чек.'; return; }
-    if (d.delivery !== 'pickup' && !d.address.trim()) { err.textContent = 'Укажите адрес доставки.'; return; }
 
     checkout.setBusy(true); go.textContent = 'Переходим к оплате…';
     try {
