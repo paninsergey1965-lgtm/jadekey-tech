@@ -43,7 +43,7 @@ nav button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width
 nav button.on{color:var(--jade)}
 
 /* top bar */
-.site-menu{position:relative}.site-menu summary{display:flex;align-items:center;min-height:44px;cursor:pointer;list-style:none}.site-menu summary::-webkit-details-marker{display:none}.site-menu summary span{font:16px system-ui;color:var(--mute);margin-left:3px}.site-links{position:absolute;top:100%;left:0;min-width:145px;background:#13231c;border:1px solid var(--line);border-radius:12px;overflow:hidden}.site-links a{display:block;padding:13px 16px;color:inherit;text-decoration:none}.site-links a:focus-visible{outline-offset:-3px}
+.top:has(.scanner-shop){flex-wrap:wrap;row-gap:5px}.scanner-shop{order:3;flex:0 0 100%;box-sizing:border-box;display:grid;place-items:center;min-height:44px;border-radius:12px;background:#39d7a2;color:#062619;font:600 16px system-ui;text-decoration:none}.site-menu[open]{z-index:1}.site-menu{position:relative}.site-menu summary{display:flex;align-items:center;min-height:44px;cursor:pointer;list-style:none}.site-menu summary::-webkit-details-marker{display:none}.site-menu summary span{font:16px system-ui;color:var(--mute);margin-left:3px}.site-links{position:absolute;top:100%;left:0;min-width:145px;background:#13231c;border:1px solid var(--line);border-radius:12px;overflow:hidden}.site-links a{display:block;padding:13px 16px;color:inherit;text-decoration:none}.site-links a:focus-visible{outline-offset:-3px}
 .top{position:absolute;left:0;right:0;top:0;z-index:5;padding:calc(env(safe-area-inset-top) + 12px) 16px 24px;display:flex;align-items:center;justify-content:space-between;background:linear-gradient(#000b,#0000)}
 .word{font-family:var(--serif);font-size:18px;letter-spacing:.32em;text-transform:uppercase}
 .word i{font-style:normal;color:var(--jade)}
@@ -345,7 +345,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 
 <!-- ============ SCAN ============ -->
 <section class="view on" id="vScan">
-  <div class="top"><details class="site-menu"><summary class="word" aria-label="Меню сайта JadeKey">Jade<i>Key</i><span aria-hidden="true">⌄</span></summary><div class="site-links"><a href="https://jadekey.tech/">Главная</a><a href="https://jadekey.tech/shop/">Магазин</a></div></details><div class="tb"><button class="tbtn" id="btnExp" title="Режим эксперта" style="display:none;width:auto;padding:0 12px;font-size:13px">Эксперт</button><button class="tbtn" id="btnLang">EN</button><div class="chip" id="chip">Загружаю модель…</div></div></div>
+  <div class="top"><details class="site-menu"><summary class="word" aria-label="Меню сайта JadeKey">Jade<i>Key</i><span aria-hidden="true">⌄</span></summary><div class="site-links"><a href="https://jadekey.tech/">Главная</a><a href="https://jadekey.tech/shop/">Магазин</a></div></details><a class="scanner-shop" href="https://jadekey.tech/shop/">В магазин</a><div class="tb"><button class="tbtn" id="btnExp" title="Режим эксперта" style="display:none;width:auto;padding:0 12px;font-size:13px">Эксперт</button><button class="tbtn" id="btnLang">EN</button><div class="chip" id="chip">Загружаю модель…</div></div></div>
   <div class="stage">
     <video id="vidS" playsinline muted autoplay></video>
     <canvas class="ov" id="ovS"></canvas>
