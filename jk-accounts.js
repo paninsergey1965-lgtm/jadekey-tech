@@ -101,17 +101,49 @@ export function initJadeKeyAccounts(ctx) {
     } catch (error) { if (error.status === 404) return null; throw error; }
   }
 
+  function displayBirthday(value) {
+    const iso = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (iso) return iso[3] + '.' + iso[2] + '.' + iso[1];
+    const digits = value.replace(/\D/g, '').slice(0, 8);
+    return [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)].filter(Boolean).join('.');
+  }
+
+  function parseBirthday(value) {
+    const match = /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+    if (!match || match[3] === '0000') return '';
+    const iso = match[3] + '-' + match[2] + '-' + match[1];
+    const date = new Date(iso + 'T00:00:00Z');
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== iso) return '';
+    return iso <= new Date().toLocaleDateString('sv-SE') ? iso : '';
+  }
+
+  function formatBirthdayInput(event) {
+    const input = event.target;
+    const before = input.value;
+    const digitsBeforeCaret = before.slice(0, input.selectionStart).replace(/\D/g, '').length;
+    const formatted = displayBirthday(before);
+    if (before === formatted) return;
+    input.value = formatted;
+    let caret = 0;
+    let digits = 0;
+    while (caret < formatted.length && digits < digitsBeforeCaret) {
+      if (formatted[caret++] !== '.') digits++;
+    }
+    input.setSelectionRange(caret, caret);
+  }
+
   function renderProfile(root, profile, registering) {
     const uid = ctx.myUid();
     const p = profile || {};
     const form = document.createElement('form');
     form.innerHTML = `<h3>Мои данные</h3>
       <label class="lbl">Имя<input class="fld" name="name" maxlength="120" required value="${ctx.esc(p.name || '')}"></label>
-      <label class="lbl">Дата рождения<input class="fld" type="date" name="bday" max="${new Date().toLocaleDateString('sv-SE')}" required value="${ctx.esc(p.bday || '')}"></label>
+      <label class="lbl">Дата рождения<input class="fld" type="text" name="bday" inputmode="numeric" placeholder="ДД.ММ.ГГГГ" required value="${ctx.esc(displayBirthday(p.bday || ''))}"></label>
       <label class="lbl">Время рождения<input class="fld" type="time" name="btime" required value="${ctx.esc(p.btime || '')}"></label>
       ${ctx.citySelect('jkBirthCity', p.btz)}
       <label class="sub"><input type="checkbox" required ${profile ? 'checked' : ''}> Согласен на обработку имени, даты, времени и города рождения для персональных посланий.</label>
       <div class="btns"><button class="btn main">${registering ? 'Далее' : 'Сохранить'}</button><button class="btn" type="button">Отмена</button></div>`;
+    form.elements.bday.addEventListener('input', formatBirthdayInput);
     const city = form.querySelector('select');
     city.required = true;
     city.options[0].textContent = 'Выбери город';
@@ -120,6 +152,11 @@ export function initJadeKeyAccounts(ctx) {
       event.preventDefault();
       const name = form.elements.name.value.trim();
       if (!name) return ctx.toast('Введи имя');
+      const bday = parseBirthday(form.elements.bday.value);
+      if (!bday) {
+        form.elements.bday.focus();
+        return ctx.toast('Введи существующую дату рождения в формате ДД.ММ.ГГГГ. Дата не может быть в будущем.');
+      }
       if (busy || uid !== ctx.myUid()) return;
       busy = true;
       try {
@@ -127,7 +164,7 @@ export function initJadeKeyAccounts(ctx) {
         const owner = ctx.myUid();
         if (!token || !owner || (uid && uid !== owner)) throw new Error('Проверь аккаунт');
         await ctx.fsReq('PATCH', 'jk2_clients/' + encodeURIComponent(owner) + '/profile/birth', token,
-          { name, bday: form.elements.bday.value, btime: form.elements.btime.value, btz: city.value, consentAt: Date.now() });
+          { name, bday, btime: form.elements.btime.value, btz: city.value, consentAt: Date.now() });
         formMode = registering ? 'register' : null;
         await display();
         if (!registering) ctx.toast('Данные сохранены');
