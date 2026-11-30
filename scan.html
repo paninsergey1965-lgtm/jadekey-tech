@@ -2235,6 +2235,7 @@ async function showFound(r) {
   const pct = Math.round(r.res.ratio * 100);
   if (s.love && s.love.to) { loveShift = 0; showLove(s); return; }
   const needsActivation = r.state === 'found' && !s.of && !s.consumed && !r.stone.mode && !r.stone.consumed && (!s.shopState || s.shopState === 'sold');
+  if (needsActivation) activationMatch = { id: r.stone.id, catalogId: s.id, g: r.stone.g };
   const instruction = 'Камень найден. Оживи его, чтобы получать послания.';
   const awaitingPayment = !s.mode && (s.shopState === 'available' || s.shopState === 'reserved');
   const activation = needsActivation
@@ -2245,7 +2246,6 @@ async function showFound(r) {
   if (needsActivation) {
     $('activateFoundStone').onclick = () => {
       tab('live');
-      activationMatch = { id: r.stone.id, catalogId: s.id, g: r.stone.g };
       liveHome().catch(() => {});
       requestWebActivation();
     };
@@ -2278,6 +2278,7 @@ let scanning = false;
 $('shutter').onclick = async () => {
   if (scanning) { cancelCapture(); return; }
   if (!extractor) { toast('Модель ещё загружается'); return; }
+  activationMatch = null;
   scanning = true; $('shutter').classList.add('busy'); hideSheet();
   try {
     if (Date.now() - lastLoad > 15000) loadStones();   // pick up stones added from other phones (runs while the camera starts)
@@ -2289,6 +2290,7 @@ $('shutter').onclick = async () => {
       if (!cv) { best = null; return; }
       camS.msg.textContent = 'Узнаю…';
       const r = await identify(cv, t => camS.msg.textContent = t);
+      if (!$('vScan').classList.contains('on')) return;
       r.cv = cv;
       if (r.state === 'empty') { sheet('<div class="sh-head"><div><div class="sh-state warn">Пусто</div><div class="sh-name">В коллекции нет камней</div></div></div><p class="sh-note">' + (isAdmin ? 'Сначала добавь хотя бы один камень на вкладке «Добавить».' : '') + '</p>'); return; }
       if (r.state === 'nostone') { camS.msg.textContent = 'Камень на кадре не найден'; continue; }
@@ -4088,6 +4090,7 @@ async function liveSave() {
     const claim = rnd(14);
     await fsReq('POST', `${COLV}?documentId=${id}`, tok, { owner: uid, recipient: '', claim, claimTry: '', share: false, profile: JSON.stringify(prof), created: Date.now() });
     made.push([COLV, id]);
+    activationMatch = null;
     remember(id, 'own');
     Object.assign(LV, { link: giftLink(id, claim), id, toName: pubName });
     await loadStones();
@@ -4119,6 +4122,7 @@ function liveDone() {
 }
 async function liveHome() {
   stopCam(); LV.busy = false;
+  $('lvStart').textContent = activationMatch ? 'Оживить камень' : 'Найти камень';
   $('lvHomeBox').style.display = ''; $('lvWiz').style.display = 'none';
   if (buyerPreviewActive()) {
     $('lvMine').innerHTML = '<p class="sub">Здесь появятся камни, которые ты оживишь.</p>';
@@ -4201,7 +4205,10 @@ $('lvStart').onclick = () => {
     $('pvForm').scrollIntoView({ block: 'start' });
     return;
   }
-  activationMatch = null;
+  if (activationMatch) {
+    requestWebActivation();
+    return;
+  }
   tab('scan');
   $('shutter').click();
 };
@@ -5239,10 +5246,9 @@ const accountRecovery = initJadeKeyAccounts({
   resumeActivation: (uid, profile) => {
     if (!$('vLive').classList.contains('on')) return false;
     const match = activationMatch;
-    activationMatch = null;
     if (!match) return true;
     try { startLiveWizard(uid, match, profile); }
-    catch (error) { toast(error.message, 6000); }
+    catch (error) { activationMatch = null; $('lvStart').textContent = 'Найти камень'; toast(error.message, 6000); }
     return true;
   },
   setSession(result) {
@@ -5273,9 +5279,6 @@ loadStones().then(async () => { adminDeepLink(); dayPill(); await accountRecover
 window.__coi.then(() => { loadModel(); liveInit(); });
 if (new URLSearchParams(location.search).has('test')) window.JKL = { memView, dayPill, showMem, showNY, showTal, showLuna, liveExtras, drawSide2, setAddMode, showPath, showTeaser, showFortune, showLove, LV, liveRender, liveDone, showFound };
 function liveInit() {
-  if (inApp) {
-    $('lvStart').textContent = 'Оживить камень';
-  }
   // universal links: a gift link tapped in Telegram/WhatsApp opens the app directly
   const AppP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App;
   const onUrl = u => { const m = u && /[?&]g=([\w-]+)\.([a-z0-9]+)/.exec(u); if (m) openGift(m[1], m[2]); };
