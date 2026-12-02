@@ -2187,6 +2187,10 @@ function syncLoveButton() {
   button.title = button.getAttribute('aria-label');
 }
 for (const event of ['play','pause','ended','error']) loveAudio.addEventListener(event, syncLoveButton);
+function startLoveSound() {
+  loveAudio.src = boxTrack;
+  loveAudio.play().catch(syncLoveButton);
+}
 function bindLoveButton() {
   const button = $('lvSnd');
   button.setAttribute('data-music-box', '');
@@ -2213,8 +2217,8 @@ function showLove(s) {
   const date = now.toLocaleDateString(({en:'en-GB',zh:'zh-CN'})[window.JK_LANG]||'ru-RU', { day: 'numeric', month: 'long' });
   sheet(`<div class="lv-top"><span class="lv-heart">♥</span> JadeKey Love</div><div class="lv-to">${esc(L.to)},</div><div class="lv-msg">${esc(msg)}</div>${L.from ? `<div class="lv-from">— ${esc(L.from)}</div>` : ''}<div class="lv-meta"><span>${days ? 'День ' + days + ' вместе' : ''}</span><span>${date}</span></div><p class="sh-note">Новое послание появится завтра. Открыть его может только этот камень.</p><div class="btns"><button class="btn" id="lvSnd" style="flex:0 0 58px;padding-left:0;padding-right:0" title="Звук">${loveMuted() ? '🔇' : '🔊'}</button>${demoOk() ? '<button class="btn" id="lvNext">Демо: завтра ›</button>' : ''}<button class="btn main" id="again">Закрыть</button></div>`);
   $('sheet').classList.add('love');
-  loveStop();
   bindLoveButton();
+  startLoveSound();
   $('again').onclick = () => { loveShift = 0; loveStop(); hideSheet(); };
   if (demoOk()) $('lvNext').onclick = () => { loveShift++; showLove(s); };
 }
@@ -3747,7 +3751,7 @@ async function openLoveCalendar(s, P, chosenDate) {
   let selected = chosenDate || loveLocalDate(new Date());
   let followToday = !chosenDate;
   let active;
-  loveStop();
+  let soundedDate;
   function render() {
     const cards = savedLoveCards;
     const next = cards.findIndex(c => c.date > selected);
@@ -3761,6 +3765,10 @@ async function openLoveCalendar(s, P, chosenDate) {
     sheet(`<div id="loveDaily"><div class="love-frame"><div class="love-kicker">✦ Любовь</div>${portrait}${owner}<time class="love-date" datetime="${card.date}">${esc(label)}</time><div class="love-letter"><p>${esc(card.text)}</p></div></div>${nav}<div class="btns">${sndBtn()}<button class="btn main" id="again">Закрыть</button></div></div>`);
     active=$('loveDaily'); $('sheet').classList.add('love');
     bindLoveButton();
+    if (soundedDate !== selected) {
+      soundedDate = selected;
+      startLoveSound();
+    }
     $('again').onclick=hideSheet;
     if (isAdmin) {
       $('lovePrev').disabled=index===0;
