@@ -20,18 +20,36 @@ function zodiacFor(value) {
   const md = (day.getUTCMonth()+1)*100 + day.getUTCDate();
   return signs.filter(row=>row[0]<=md).pop() || signs[11];
 }
+// One traditional birthstone per month from GIA's birthstone list.
+const birthstones = [
+  'Гранат|Garnet|石榴石','Аметист|Amethyst|紫水晶','Аквамарин|Aquamarine|海蓝宝石',
+  'Алмаз|Diamond|钻石','Изумруд|Emerald|祖母绿','Жемчуг|Pearl|珍珠',
+  'Рубин|Ruby|红宝石','Перидот|Peridot|橄榄石','Сапфир|Sapphire|蓝宝石',
+  'Опал|Opal|蛋白石','Топаз|Topaz|托帕石','Бирюза|Turquoise|绿松石'
+];
+function stoneCard(value, lang) {
+  const sign = zodiacFor(value);
+  if (!sign) return '';
+  const locale = ['ru-RU','en-US','zh-CN'][lang];
+  const text = field => field.split('|')[lang];
+  const date = new Date(value+'T12:00:00Z');
+  const label = date.toLocaleDateString(locale,{day:'numeric',month:'long',timeZone:'UTC'});
+  const stone = text(sign[4]), monthly = text(birthstones[date.getUTCMonth()]);
+  const stones = stone === monthly
+    ? `<strong>${stone}</strong>${text(' — камень и твоего знака, и месяца рождения.| is the stone of both your sign and your birth month.|既是你的星座宝石，也是你的生辰石。')}`
+    : `<strong>${stone}</strong>${text(' — камень твоего знака.| is the stone of your sign.|是你的星座宝石。')} <strong>${monthly}</strong>${text(' — камень месяца твоего рождения.| is your birthstone.|是你的生辰石。')}`;
+  return `<h3>${label} · ${text(sign[1])}</h3><p>${stones}</p><small>${text('Стихия|Element|元素')} — ${text(sign[2])} · ${text('Планета-покровитель|Ruling planet|守护星')} — ${text(sign[3])}</small>`;
+}
 class JadeZodiac extends HTMLElement {
   connectedCallback() {
     const lang = ({ru:0,en:1,zh:2})[this.lang] || 0;
     const t = value=>value.split('|')[lang];
-    this.innerHTML = `<section class="z-profile"><h2>${t('Западный зодиак · по дате рождения|Western zodiac · by birth date|西方星座 · 按生日')}</h2><label>${t('Дата рождения|Birth date|生日')} <input type="date"></label><dl aria-live="polite"></dl></section>`;
-    const input=this.querySelector('input'), list=this.querySelector('dl');
+    this.innerHTML = `<section class="z-profile"><h2>${t('Твои камни по дате рождения|Your stones by birth date|你的生日宝石')}</h2><label>${t('Дата рождения|Birth date|生日')} <input type="date"></label><div class="z-stones" aria-live="polite"></div></section>`;
+    const input=this.querySelector('input'), list=this.querySelector('.z-stones');
     input.max=new Date().toLocaleDateString('sv-SE');
-    input.value=this.getAttribute('birthday') || '';
-    const labels=['Знак зодиака|Zodiac sign|星座','Стихия|Element|元素','Планета-покровитель|Ruling planet|守护星','Камень-символ знака|Symbolic sign stone|星座象征宝石'];
+    input.value=this.getAttribute('birthday') || this.getAttribute('example') || '';
     const render=()=>{
-      const row=input.validity.valid && zodiacFor(input.value);
-      list.innerHTML=row ? labels.map((label,i)=>`<div><dt>${t(label)}</dt><dd>${t(row[i+1])}</dd></div>`).join('') : '';
+      list.innerHTML=input.validity.valid ? stoneCard(input.value,lang) : '';
     };
     this.querySelector('label').hidden=!!(input.validity.valid && zodiacFor(input.value) && this.hasAttribute('birthday'));
     input.addEventListener('input',render);render();

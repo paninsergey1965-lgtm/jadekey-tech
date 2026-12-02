@@ -3,6 +3,6 @@ jade-zodiac{display:block;color:#f8f2ff}
 .z-profile h2{margin:0 0 12px;color:#dac8f7;font:500 .85rem/1.5 system-ui,sans-serif}
 .z-profile label,.z-profile dt{color:#d7c8ec;font:400 .85rem/1.4 system-ui,sans-serif}
 .z-profile input{display:block;margin-top:6px;border:1px solid #c5b0de77;border-radius:8px;padding:8px 12px;background:#2c2340;color:white;color-scheme:dark;font:inherit}
-.z-profile dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:12px 0 0}
-.z-profile dl:empty{display:none}
-.z-profile dd{margin:3px 0 0;font:400 1.35rem/1.2 ui-serif,Georgia,serif}
+.z-stones h3{margin:12px 0 8px;font:400 1.5rem/1.25 ui-serif,Georgia,serif}
+.z-stones p{font:400 1.1rem/1.5 ui-serif,Georgia,serif;margin:0 0 10px}
+.z-stones small{font:400 .85rem/1.5 system-ui,sans-serif;color:#d7c8ec}
