@@ -1,0 +1,92 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><title>PW49 · JADEKEY</title><style>body{background:#10231f;color:#f5f4eb;font:18px system-ui;max-width:28rem;margin:12vh auto;padding:1.5rem}h1{font:2rem Georgia}button{background:#64d5b6;color:#10231f;border:0;border-radius:12px;padding:1rem;font:inherit}p{line-height:1.5}</style><h1>PW49 · обратная сторона</h1><p role="status">Открой эту страницу в Safari, где ты вошёл в JADEKEY как администратор.</p><button id="repairPW49">Привязать вторую сторону</button><script>
+const $ = id => document.getElementById(id);
+const FS = ['jadekey-test.web.app', 'jadekey-test.firebaseapp.com'].includes(location.hostname)
+  ? { project: 'jadekey-test', key: 'AIzaSyC8Ks3L5ClsRVUTdGS2aBKf4h7296T3QN8' }
+  : { project: 'jadekey-46f37', key: 'AIzaSyCmc4qJFC0rkFvcz7ZBG42ApnZfCcrrT20' };
+const BASE = `https://firestore.googleapis.com/v1/projects/${FS.project}/databases/(default)/documents`;
+const COL = 'jk2_stones', COLP = 'jk2_patches', COL_OLD = 'stones';
+function fsVal(v, field) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'string') return { stringValue: v };
+  if (field === 'consentAt' && Number.isSafeInteger(v)) return { integerValue: String(v) };
+  if (typeof v === 'number') return { doubleValue: v };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  return { stringValue: String(v) };
+}
+function fromFs(fields) {
+  const o = {};
+  for (const k in fields || {}) {
+    const v = fields[k];
+    if ('stringValue' in v) o[k] = v.stringValue;
+    else if ('doubleValue' in v) o[k] = v.doubleValue;
+    else if ('integerValue' in v) o[k] = Number(v.integerValue);
+    else if ('booleanValue' in v) o[k] = v.booleanValue;
+  }
+  return o;
+}
+async function fsCall(url, opt) {
+  const r = await fetch(url, opt);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.error) throw new Error((j.error && (j.error.message || j.error.status)) || ('HTTP ' + r.status));
+  return j;
+}
+const fsFields = d => ({ fields: Object.fromEntries(Object.entries(d).map(([k, v]) => [k, fsVal(v, k)])) });
+async function fsList(col, mask = []) {
+  const out = []; let tok = '';
+  do {
+    const q = mask.map(m => '&mask.fieldPaths=' + m).join('');
+    const j = await fsCall(`${BASE}/${col}?key=${FS.key}&pageSize=100${q}${tok ? '&pageToken=' + tok : ''}`, { headers: {} });
+    (j.documents || []).forEach(d => out.push({ id: d.name.split('/').pop(), updateTime: d.updateTime, ...fromFs(d.fields) }));
+    tok = j.nextPageToken || '';
+  } while (tok);
+  return out;
+}
+const AUTH = { id: null, exp: 0 };
+async function authToken() {
+  let rt = null; try { rt = localStorage.getItem('jk2_rt'); } catch (e) {}
+  if (!rt) return null;
+  if (AUTH.id && Date.now() < AUTH.exp) return AUTH.id;
+  const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FS.key}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(rt) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id_token) { try { localStorage.removeItem('jk2_rt'); localStorage.removeItem('jk2_buyer_preview'); } catch (e) {}  return null; }
+  AUTH.id = j.id_token; AUTH.exp = Date.now() + (Number(j.expires_in || 3600) - 120) * 1000;
+  try { localStorage.setItem('jk2_rt', j.refresh_token); } catch (e) {}
+  return AUTH.id;
+}
+  $('repairPW49').onclick = async e => {
+    const button = e.currentTarget;
+    button.disabled = true;
+    try {
+      const token = await authToken();
+      if (!token) throw new Error('Открой ссылку в Safari с действующим входом администратора.');
+      const catalog = 'dRwlhKqTIcTQpgfNPhZ2', back = 'h8UWc2TNCFhRYAVaNdtq';
+      const parent = 'live_' + catalog, dest = parent + '_B';
+      const headers = { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' };
+      const get = (col, id) => fsCall(BASE + '/' + col + '/' + id + '?key=' + FS.key, { headers });
+      const [frontDoc, backDoc, patchDoc] = await Promise.all([get(COL, parent), get(COL, back), get(COLP, back)]);
+      const front = fromFs(frontDoc.fields), reverse = fromFs(backDoc.fields), patches = fromFs(patchDoc.fields);
+      if (front.catalogId !== catalog || !front.owner || !front.mode || front.of || reverse.of !== catalog ||
+          reverse.mode || !reverse.g || !reverse.n || !patches.idx || !patches.p || patches.sc == null)
+        throw new Error('Исходные записи PW49 изменились. Требуется проверка.');
+      const sides = (await fsList(COL, ['of','mode','g'])).filter(x => x.of === parent);
+      if (!sides.length) {
+        const side = { name: 'Живой камень', owner: front.owner, mode: front.mode, of: parent, created: Date.now(),
+          thumb: reverse.thumb || '', g: reverse.g, G: reverse.G, hue: reverse.hue ?? 0, n: reverse.n };
+        const root = frontDoc.name.slice(0, frontDoc.name.lastIndexOf('/' + COL + '/'));
+        const create = (col, fields) => ({ update: { name: root + '/' + col + '/' + dest, fields }, currentDocument: { exists: false } });
+        await fsCall(BASE + ':commit?key=' + FS.key, { method: 'POST', headers, body: JSON.stringify({ writes: [
+          { update: { name: frontDoc.name, fields: { mode: frontDoc.fields.mode } }, updateMask: { fieldPaths: ['mode'] },
+            currentDocument: { updateTime: frontDoc.updateTime } },
+          create(COL, fsFields(side).fields), create(COLP, patchDoc.fields)
+        ] }) });
+      } else if (sides.length !== 1 || sides[0].id !== dest) throw new Error('У камня уже есть другая привязка. Проверь карточку.');
+      const [sd, pd] = await Promise.all([get(COL, dest), get(COLP, dest)]);
+      const saved = fromFs(sd.fields), fp = fromFs(pd.fields);
+      if (saved.of !== parent || saved.owner !== front.owner || saved.mode !== front.mode || saved.g !== reverse.g ||
+          fp.p !== patches.p || fp.idx !== patches.idx || fp.sc !== patches.sc) throw new Error('Не удалось подтвердить привязку.');
+      
+      document.querySelector('p').textContent = 'Запись в каталоге проверена. Теперь можно сканировать обе стороны.';
+      button.textContent = 'Готово · у PW49 две стороны';
+    } catch (error) { document.querySelector('p').textContent = error.message; button.disabled = false; }
+  };
+</script></html>
