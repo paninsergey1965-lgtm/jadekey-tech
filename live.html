@@ -2032,18 +2032,18 @@ function loveUnlock() {   // iOS lets a page play sound later only if the elemen
 document.addEventListener('touchend', loveUnlock, true); document.addEventListener('click', loveUnlock, true);
 const loveMuted = () => { try { return localStorage.getItem('jk2_mute') === '1'; } catch (e) { return false; } };
 function loveStop() { try { loveAudio.pause(); } catch (e) {} }
-const boxTrack = './snd/shkatulka.mp3';
+const loveTrack = './snd/short-kiss.mp3';
 function syncLoveButton() {
   const button = $('lvSnd');
   if (!button || !button.hasAttribute('data-music-box')) return;
-  const playing = !loveAudio.paused && !loveAudio.ended && loveAudio.src === new URL(boxTrack, location.href).href;
+  const playing = !loveAudio.paused && !loveAudio.ended && loveAudio.src === new URL(loveTrack, location.href).href;
   button.textContent = playing ? 'Ⅱ' : '▶';
-  button.setAttribute('aria-label', playing ? 'Приостановить Шкатулку' : 'Послушать Шкатулку');
+  button.setAttribute('aria-label', playing ? 'Приостановить звук' : 'Послушать звук');
   button.title = button.getAttribute('aria-label');
 }
 for (const event of ['play','pause','ended','error']) loveAudio.addEventListener(event, syncLoveButton);
 function startLoveSound() {
-  loveAudio.src = boxTrack;
+  loveAudio.src = loveTrack;
   loveAudio.play().catch(syncLoveButton);
 }
 function bindLoveButton() {
@@ -2051,7 +2051,7 @@ function bindLoveButton() {
   button.setAttribute('data-music-box', '');
   syncLoveButton();
   button.onclick = () => {
-    if (loveAudio.src !== new URL(boxTrack, location.href).href) loveAudio.src = boxTrack;
+    if (loveAudio.src !== new URL(loveTrack, location.href).href) loveAudio.src = loveTrack;
     else if (!loveAudio.paused && !loveAudio.ended) { loveStop(); return; }
     loveAudio.play().catch(syncLoveButton);
   };
