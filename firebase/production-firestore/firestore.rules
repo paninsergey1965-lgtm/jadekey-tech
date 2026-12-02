@@ -25,10 +25,7 @@ service cloud.firestore {
       allow write: if isAdmin() || (signed() && stoneOwner(id) == request.auth.uid);
     }
     match /jk2_private/{id} {
-      // Preserve existing public-sharing behavior for already gifted stones.
-      // New activation records are private by default; public sharing is
-      // explicitly warned about in the production scanner.
-      allow read: if isAdmin() || resource.data.share == true || (signed()
+      allow read: if isAdmin() || (signed()
         && (resource.data.owner == request.auth.uid || resource.data.recipient == request.auth.uid));
       allow create: if signed() && request.resource.data.owner == request.auth.uid && stoneOwner(id) == request.auth.uid;
       allow update: if isAdmin()

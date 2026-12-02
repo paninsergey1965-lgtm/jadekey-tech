@@ -79,11 +79,12 @@ test('only the exact owner UID and email gets administrator access and append-on
   await assertFails(deleteDoc(doc(admin, 'jk2_adminlog', 'log-1')));
 });
 
-test('historically public shared private records retain their former read behavior', async () => {
+test('legacy sharing flags do not expose private profiles to strangers', async () => {
   await env.withSecurityRulesDisabled(async context => {
     await updateDoc(doc(context.firestore(), 'jk2_private', 'live'), { share: true });
   });
-  await assertSucceeds(getDoc(doc(guest(), 'jk2_private', 'live')));
+  await assertFails(getDoc(doc(guest(), 'jk2_private', 'live')));
+  await assertFails(getDoc(doc(ctx('stranger'), 'jk2_private', 'live')));
 });
 
 test('support conversations are readable only by their customer and the exact admin', async () => {

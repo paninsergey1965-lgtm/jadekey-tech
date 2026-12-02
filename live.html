@@ -1418,7 +1418,7 @@ async function fsList(col, mask = []) {
   do {
     const q = mask.map(m => '&mask.fieldPaths=' + m).join('');
     const j = await fsCall(`${BASE}/${col}?key=${FS.key}&pageSize=100${q}${tok ? '&pageToken=' + tok : ''}`, { headers: await authHeaders() });
-    (j.documents || []).forEach(d => out.push({ id: d.name.split('/').pop(), ...fromFs(d.fields) }));
+    (j.documents || []).forEach(d => out.push({ id: d.name.split('/').pop(), updateTime: d.updateTime, ...fromFs(d.fields) }));
     tok = j.nextPageToken || '';
   } while (tok);
   return out;
@@ -1499,10 +1499,33 @@ async function cleanOrphans() {
   try { for (const x of bad) { await fsDelete(COLP, x.id).catch(() => {}); await fsDelete(COL, x.id).catch(() => {}); patchCache.delete(x.id); } stones = stones.filter(x => !bad.includes(x)); }
   finally { orphanBusy = false; }
 }
+// A legacy public label can contain a person's name. Replace only a verified
+// duplicate of a name already retained in the private profile.
+let cleaningLabels = false;
+async function cleanPublicLabels(list) {
+  if (!isAdmin || cleaningLabels) return;
+  cleaningLabels = true;
+  try {
+    const token = await authToken();
+    if (!token) return;
+    for (const stone of list) {
+      if (!stone.mode || !stone.updateTime || !stone.name || stone.name === 'Живой камень') continue;
+      const privateId = stone.of || stone.id;
+      const record = await readPriv(privateId).catch(() => null);
+      const profile = record?.profile;
+      if (!profile || ![profile.name, profile.to, profile.from].some(name => name && name.trim() === stone.name.trim())) continue;
+      const path = `${COL}/${encodeURIComponent(stone.id)}?currentDocument.updateTime=${encodeURIComponent(stone.updateTime)}`;
+      await fsReq('PATCH', path, token, {name:'Живой камень'}, ['name']).catch(() => {});
+    }
+  } finally { cleaningLabels = false; }
+}
 async function loadStones() {
   lastLoad = Date.now();
   try {
-    const list = await fsList(COL);
+    const scanFields = ['mode','owner','of','created','thumb','g','G','hue','n','jk','buy','catalogId','shopState','shopPrice','price','hidden'];
+    const list = await fsList(COL, isAdmin ? [] : scanFields);
+    if (isAdmin) cleanPublicLabels(list).catch(() => {});
+    if (!isAdmin) list.forEach(stone => { stone.name = stone.mode ? 'Живой камень' : (stone.jk || 'Камень'); });
     stones = list.map(prepStone).sort((a, b) => (b.created || 0) - (a.created || 0));
     await cleanOrphans();
     // a catalog stone whose features were taken over by a living stone is hidden from search
@@ -2098,7 +2121,7 @@ async function showFound(r) {
       veil();
     };
   }
-  ownerLine(s).then(n => { if (n && $('ownerLn')) $('ownerLn').innerHTML = `<div class="sh-note" style="color:var(--fg)">Владелец: <b>${esc(n)}</b></div>`; });
+  if (isAdmin) ownerLine(s).then(n => { if (n && $('ownerLn')) $('ownerLn').innerHTML = `<div class="sh-note" style="color:var(--fg)">Владелец: <b>${esc(n)}</b></div>`; });
 }
 function showUnknown(r, cv) {
   const near = r.stone && isAdmin ? `Ближайший: «${esc(r.stone.name)}», но совпало только ${r.res.inl.length} участков, этого мало.` : '';
@@ -2424,8 +2447,17 @@ async function fsReq(method, path, token, data, mask) {
 }
 async function readPriv(id) {
   try {
-    const j = await fsReq('GET', `${COLV}/${id}`, await readToken());
+    const token = await readToken();
+    const uid = myUid();
+    if (!isAdmin) {
+      if (!token || !uid) return null;
+      const access = await fsReq('GET', `${COLV}/${id}?mask.fieldPaths=owner&mask.fieldPaths=recipient`, token);
+      const identities = fromFs(access.fields || {});
+      if (uid !== identities.owner && uid !== identities.recipient) return null;
+    }
+    const j = await fsReq('GET', `${COLV}/${id}`, token);
     const p = fromFs(j.fields);
+    if (!isAdmin && (myUid() !== uid || (p.owner !== uid && p.recipient !== uid))) return null;
     try { p.profile = JSON.parse(p.profile || '{}'); } catch (e) { p.profile = {}; }
     return p;
   } catch (e) { if (e.status === 403 || e.status === 404 || e.status === 401) return null; throw e; }
@@ -3208,9 +3240,10 @@ function showFortune(s, P, again) {
   if (demoOk()) $('fcNext').onclick = () => { fcShift++; showFortune(s, P, true); };
   $('again').onclick = () => { fcShift = 0; loveStop(); hideSheet(); };
 }
-function showTeaser(s) {
-  const days = Math.max(1, Math.floor((Date.now() - (s.created || Date.now())) / 864e5) + 1);
-  sheet(`<div style="text-align:center"><div class="sh-state">✦ Живой камень</div><img class="tz-img" src="${s.thumb || ''}" alt=""><div class="sh-name">${s.name ? 'Камень · ' + esc(s.name) : 'Чужой живой камень'}</div><div class="tz-lock">🔒 Послания видит только хозяин камня</div><div class="tz-facts"><span><b>${days}</b>${plural(days, 'день', 'дня', 'дней')} живёт</span><span><b>${LIVE_MODES[s.mode] || ''}</b>режим</span></div></div><p class="sh-note" style="text-align:center">Камень узнан, но он принадлежит другому человеку. Свой живой камень можно сделать за пару минут.</p><div class="btns"><button class="btn" id="again">Закрыть</button><button class="btn main" id="want">Хочу такой же</button></div>`);
+function showTeaser() {
+  const language = window.JK_LANG || 'ru';
+  const label = language === 'zh' ? '他人的石头' : language === 'en' ? 'Someone else’s stone' : 'Чужой камень';
+  sheet(`<div class="sh-name" style="text-align:center">${label}</div><div class="btns"><button class="btn" id="again">Закрыть</button><button class="btn main" id="want">Хочу такой же</button></div>`);
   $('again').onclick = hideSheet;
   $('want').onclick = () => { hideSheet(); tab('live'); liveHome(); };
 }
@@ -3307,7 +3340,7 @@ async function showLive(s, scanned) {
   veil('Открываю…');
   let p = null; try { p = await readPriv(s.id); } catch (e) {}
   veil();
-  if (!p) { showTeaser(s); return; }
+  if (!p) { showTeaser(); return; }
   if (scanned) { const m = new Date(); m.setHours(24, 0, 0, 0); ls.set('jk2_day', JSON.stringify({ id: s.id, until: m.getTime() })); dayPill(); }
   if (myUid() && p.recipient === myUid()) remember(s.id, 'got');
   const P = p.profile || {};
@@ -3579,23 +3612,15 @@ async function mineSheet(s, kind) {
   const sides = stones.filter(x => x.of === s.id).length + 1, link = giftLink(s.id, p.claim);
   const privateName = p.profile?.name || p.profile?.to || s.name || '';
   const sb = shareButtons(link, giftText(s.mode, privateName));
-  const shareRow = FS.project === 'jadekey-test'
-    ? '<div class="row"><span><b>Общий доступ к посланиям временно закрыт</b><small>В тесте защищаем имя и дату рождения. Подарочные ссылки работают.</small></span></div>'
-    : `<button class="row" id="mShare"><span><b>${p.share ? 'Послания видят все, кто отсканирует' : 'Послания видит только получатель'}</b><small>Нажми, чтобы переключить</small></span></button>`;
   sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">${MODE_NAMES[s.mode] || ''}</div><div class="sh-name">${esc(privateName)}</div><div class="sh-note" style="margin:0;font-size:13px">${p.recipient ? (p.recipient === p.owner ? 'Открыт на этом телефоне' : 'Получатель открыл подарок') : 'Ссылку ещё не открывали'} · ${sides === 2 ? 'две стороны' : 'одна сторона'}</div></div></div>
     <div id="giftBox" style="display:none"><div class="h2">Ссылка для получателя</div>${sb.html}</div>
-    <div class="rows"><button class="row" id="mOpen"><span><b>Открыть камень</b><small>Посмотреть, что видит получатель</small></span></button>${inApp ? '' : '<button class="row" id="mUp"><span><b>Открыть другой режим</b><small>Луна, Талисман, Путь — доплата разницы</small></span></button>'}${shareRow}<button class="row" id="mGift"><span><b>Подарить по ссылке</b><small>Только если камень уже у человека, а оживил его ты</small></span></button><button class="row" id="mNew"><span><b>Новая ссылка</b><small>Старая перестанет работать, камень привяжется к новому телефону</small></span></button></div>
+    <div class="rows"><button class="row" id="mOpen"><span><b>Открыть камень</b><small>Посмотреть, что видит получатель</small></span></button>${inApp ? '' : '<button class="row" id="mUp"><span><b>Открыть другой режим</b><small>Луна, Талисман, Путь — доплата разницы</small></span></button>'}<button class="row" id="mGift"><span><b>Подарить по ссылке</b><small>Только если камень уже у человека, а оживил его ты</small></span></button><button class="row" id="mNew"><span><b>Новая ссылка</b><small>Старая перестанет работать, камень привяжется к новому телефону</small></span></button></div>
     <div class="btns"><button class="btn danger" id="mDel">Удалить камень</button><button class="btn main" id="again">Закрыть</button></div>`);
   sb.bind();
   $('again').onclick = hideSheet;
   $('mGift').onclick = () => { $('giftBox').style.display = ''; $('mGift').style.display = 'none'; };
   $('mOpen').onclick = () => showLive(s);
   if ($('mUp')) $('mUp').onclick = () => { location.href = `/shop/upgrade.html?s=${encodeURIComponent(s.id)}&m=${encodeURIComponent(s.mode || '')}`; };
-  if ($('mShare')) $('mShare').onclick = async () => {
-    if (!p.share && !confirm('Важно: открытие посланий для всех также позволит прочитать данные профиля, включая имя и дату рождения. Ты согласен сделать их общедоступными?')) return;
-    try { await fsReq('PATCH', `${COLV}/${s.id}`, await anonToken(), { share: !p.share }, ['share']); mineSheet(s, kind); }
-    catch (e) { toast('Не получилось: ' + e.message); }
-  };
   $('mNew').onclick = async () => {
     if (!confirm('Сделать новую ссылку? Старая перестанет работать, а камень отвяжется от телефона получателя.')) return;
     try { await fsReq('PATCH', `${COLV}/${s.id}`, await anonToken(), { recipient: '', claim: rnd(14), claimTry: '' }, ['recipient', 'claim', 'claimTry']); toast('Новая ссылка готова'); mineSheet(s, kind); } catch (e) { toast('Не получилось: ' + e.message); }
