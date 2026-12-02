@@ -1,0 +1,19 @@
+.love-page, #sheet.on.love:has(#loveDaily) {
+  color-scheme: dark;
+  color: #fff3f6;
+  background: radial-gradient(ellipse at 50% 0%, #62283f 0%, #3a1626 48%, #1d0d15 100%);
+}
+.love-page {margin:0; min-height:100svh; padding:24px 18px; box-sizing:border-box; font-family:system-ui,sans-serif}
+.love-page main, #loveDaily {width:min(100%,36rem); margin:0 auto}
+.love-frame {text-align:center; padding:12px 0 14px}
+.love-kicker {margin:0 0 12px; color:#ffb6cc; font:500 12px/1.5 system-ui,sans-serif; text-transform:uppercase; letter-spacing:.24em}
+.love-portrait {width:100px;height:100px;margin:0 auto 10px;display:grid;place-items:center;object-fit:cover;border-radius:50%;box-shadow:0 0 0 1px #ffd6e666,0 0 35px #f995bb3d}
+span.love-portrait {font:44px Georgia,serif;color:#ffbfd1;background:radial-gradient(circle at 34% 26%,#82405c,#4e2035 70%)}
+.love-owner {font:400 25px/1.2 ui-serif,"New York",Georgia,serif;color:#fff4f8;margin:6px 0}
+.love-date {display:block;color:#e5b9c9;font:14px/1.5 system-ui,sans-serif}
+.love-letter {margin:24px 0 4px;padding:24px clamp(16px,5vw,36px);border:1px solid #ffc8db38;border-radius:16px;background:#ffb4cf0b}
+.love-letter p {margin:0;color:#fff3f6;font:400 clamp(23px,5.6vw,30px)/1.36 ui-serif,"New York",Georgia,serif;text-wrap:balance;overflow-wrap:anywhere}
+.love-page nav {display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:16px auto}
+.love-page button {min-height:44px;padding:9px 16px;font:inherit;border:1px solid #ffd1de38;border-radius:14px;background:#4f2638;color:#ffe8f0;cursor:pointer}
+.love-page button:disabled {opacity:.55}
+.love-page audio {display:block;max-width:100%;width:320px;margin:16px auto}

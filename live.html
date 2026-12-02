@@ -72,13 +72,7 @@ nav button.on{color:var(--jade)}
 .sheet.on{transform:none}
 #sheet.on.love:has(#loveDaily){inset:0;max-height:none;border-radius:0;z-index:45;overscroll-behavior:contain;padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}
 #sheet.on.love:has(#loveDaily)>.grab{display:none}
-#sheet.on.love:has(#loveDaily){background:linear-gradient(155deg, #fff4f6, #f8dfe7);color:#593343;color-scheme:light}
-#loveDaily .love-frame{box-sizing:border-box;min-height:clamp(16rem,64svh,42rem);display:flex;flex-direction:column;justify-content:center;gap:1.75rem;padding:clamp(22px,6vw,48px);margin:auto;max-width:38rem;text-align:center}
-#loveDaily .love-frame .sh-state{font-size:.82rem;letter-spacing:.12em;color:#804153}
-#loveDaily .love-frame .lv-msg{margin:0;color:#593343;font-family:var(--serif);font-size:clamp(27px,6vw,38px);font-weight:400;line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}
-#loveDaily .btn{background:#fff4f6;color:#633047;border:1px solid #dcb4c2}
-#loveDaily .btn.main{background:#ff8fb1;color:#2a0b16}
-#loveDaily .btn:disabled{opacity:.55}
+
 
 
 .grab{width:38px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 14px}
@@ -309,6 +303,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 
 
 </style>
+<link rel="stylesheet" href="./love-days/love.css?v=box1">
 </head>
 <body>
 
@@ -2040,7 +2035,7 @@ const LOVE_TUNES = [
   [79, 81, 84, 88, 86, 84, 81, 79, 76, 79, 81, 84, 86, 84, 79],
   [76, 79, 83, 84, 88, 86, 84, 83, 81, 84, 79, 76, 77, 74, 72],
   [84, 79, 76, 79, 84, 88, 86, 83, 79, 83, 86, 84, 81, 77, 72]];
-function loveTune() { return './snd/love-strings.mp3'; }
+function loveTune() { return './snd/shkatulka.mp3'; }
 const loveMuted = () => { try { return localStorage.getItem('jk2_mute') === '1'; } catch (e) { return false; } };
 function loveStop() { try { loveAudio.pause(); } catch (e) {} }
 function lovePlay(k) {
@@ -3270,7 +3265,11 @@ async function openLoveCalendar(s, P, chosenDate) {
     const card = cards[index];
     const label = new Date(card.date+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
     const nav = isAdmin ? '<div class="btns"><button class="btn" id="lovePrev">Назад</button><button class="btn" id="loveToday">Сегодня</button><button class="btn" id="loveNext">Дальше</button></div>' : '';
-    sheet('<div id="loveDaily"><div class="love-frame"><div class="sh-state">♥ Любовь · '+esc(label)+'</div><p class="lv-msg">'+esc(card.text)+'</p></div>'+nav+'<div class="btns">'+sndBtn()+'<button class="btn main" id="again">Закрыть</button></div></div>');
+    const portrait = s.thumb
+      ? `<img class="love-portrait" src="${esc(s.thumb)}" alt="Твой камень">`
+      : '<span class="love-portrait" aria-hidden="true">♥</span>';
+    const owner = P.name ? `<div class="love-owner">${esc(P.name)}</div>` : '';
+    sheet(`<div id="loveDaily"><div class="love-frame"><div class="love-kicker">✦ Любовь</div>${portrait}${owner}<time class="love-date" datetime="${card.date}">${esc(label)}</time><div class="love-letter"><p>${esc(card.text)}</p></div></div>${nav}<div class="btns">${sndBtn()}<button class="btn main" id="again">Закрыть</button></div></div>`);
     active=$('loveDaily'); $('sheet').classList.add('love');
     const tuneIndex = Math.floor(Date.parse(selected+'T00:00:00Z') / 86400000) % LOVE_TUNES.length;
     bindSnd(() => loveTune(tuneIndex));
