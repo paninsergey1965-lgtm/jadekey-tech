@@ -75,9 +75,9 @@ nav button.on{color:var(--jade)}
 .sheet.on{transform:none}
 #sheet.on.love:has(#loveDaily){inset:0;max-height:none;border-radius:0;z-index:45;overscroll-behavior:contain;padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(24px,env(safe-area-inset-bottom))}
 #sheet.on.love:has(#loveDaily)>.grab{display:none}
-#loveDaily .love-frame{display:grid;height:calc(100svh - max(14px,env(safe-area-inset-top)) - max(24px,env(safe-area-inset-bottom)) - 16px);grid-template-rows:auto minmax(0,1fr) auto;gap:8px}
-#loveDaily .love-frame img{display:block;width:100%;height:100%;object-fit:contain}
-#loveDaily .love-frame .lv-msg{margin:0}
+#loveDaily .love-frame{box-sizing:border-box;min-height:clamp(16rem,64svh,42rem);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:1.75rem;padding:clamp(24px,6vw,48px);margin:8px auto 20px;max-width:38rem;border:1px solid #e8caba;border-radius:20px;background:#fff6eb;text-align:center}
+#loveDaily .love-frame .sh-state{font-size:.82rem;letter-spacing:.06em;color:#804153}
+#loveDaily .love-frame .lv-msg{margin:0;color:#422739;font-family:Georgia,serif;font-size:clamp(1.55rem,5.9vw,2.4rem);line-height:1.35;text-wrap:balance;overflow-wrap:anywhere}
 
 body.admin-view .sheet.on:is(.fc,.love,.luna,.tal,.path,.ny,.mem){
   inset:0;max-height:none;z-index:21;border:0;border-radius:0;
@@ -2188,20 +2188,6 @@ function lovePlay(k) {
   if (loveMuted()) return;
   try { loveAudio.pause(); loveAudio.src = loveTune(k); const p = loveAudio.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
 }
-const LOVE_PICS = ['🌹', '💌', '✨', '🌙', '☕', '🍓', '🕊️', '🎈', '🌷', '💫', '🍫', '🦋', '🌅', '🧸', '🌸', '🌻', '💐', '🍒', '🫶', '💞', '🌈', '🕯️', '🎀', '💝', '🍰', '🌼', '⭐', '🐾', '🌙', '💗'];
-function loveRain() {
-  const box = document.createElement('div'); box.className = 'lv-rain';
-  const cols = ['#ff7fa8', '#ffb3c9', '#ff4f86', '#ffd9e4', '#e85d8f'];
-  for (let i = 0; i < 26; i++) {
-    const h = document.createElement('span'); h.textContent = i % 7 === 3 ? '✦' : '♥';
-    h.style.left = (Math.random() * 96) + '%'; h.style.fontSize = (14 + Math.random() * 26) + 'px';
-    h.style.color = cols[i % cols.length];
-    h.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px'); h.style.setProperty('--rot', (Math.random() * 80 - 40) + 'deg');
-    h.style.animationDuration = (2.6 + Math.random() * 2.4) + 's'; h.style.animationDelay = (Math.random() * 1.2) + 's';
-    box.appendChild(h);
-  }
-  document.body.appendChild(box); setTimeout(() => box.remove(), 6500);
-}
 function showLove(s) {
   const L = s.love, tone = LOVE[L.tone] ? L.tone : 'tender', ruPool = LOVE[tone];
   let pool = LP('LOVE_' + tone, ruPool);
@@ -2216,9 +2202,8 @@ function showLove(s) {
   if (days && days % 100 === 0) msg = `Сегодня ровно ${days} дней, как мы вместе. Пусть это будет только начало.`;
   msg = msg.replace(/\{days\}/g, days);
   const date = now.toLocaleDateString(({en:'en-GB',zh:'zh-CN'})[window.JK_LANG]||'ru-RU', { day: 'numeric', month: 'long' });
-  const pic = LOVE_PICS[(dayNo + h * 7) % LOVE_PICS.length];
-  sheet(`<div class="lv-top"><span class="lv-heart">♥</span> JadeKey Love</div><div class="lv-pic">${pic}</div><div class="lv-to">${esc(L.to)},</div><div class="lv-msg">${esc(msg)}</div>${L.from ? `<div class="lv-from">— ${esc(L.from)}</div>` : ''}<div class="lv-meta"><span>${days ? 'День ' + days + ' вместе' : ''}</span><span>${date}</span></div><p class="sh-note">Новое послание появится завтра. Открыть его может только этот камень.</p><div class="btns"><button class="btn" id="lvSnd" style="flex:0 0 58px;padding-left:0;padding-right:0" title="Звук">${loveMuted() ? '🔇' : '🔊'}</button>${demoOk() ? '<button class="btn" id="lvNext">Демо: завтра ›</button>' : ''}<button class="btn main" id="again">Закрыть</button></div>`);
-  $('sheet').classList.add('love'); loveRain();
+  sheet(`<div class="lv-top"><span class="lv-heart">♥</span> JadeKey Love</div><div class="lv-to">${esc(L.to)},</div><div class="lv-msg">${esc(msg)}</div>${L.from ? `<div class="lv-from">— ${esc(L.from)}</div>` : ''}<div class="lv-meta"><span>${days ? 'День ' + days + ' вместе' : ''}</span><span>${date}</span></div><p class="sh-note">Новое послание появится завтра. Открыть его может только этот камень.</p><div class="btns"><button class="btn" id="lvSnd" style="flex:0 0 58px;padding-left:0;padding-right:0" title="Звук">${loveMuted() ? '🔇' : '🔊'}</button>${demoOk() ? '<button class="btn" id="lvNext">Демо: завтра ›</button>' : ''}<button class="btn main" id="again">Закрыть</button></div>`);
+  $('sheet').classList.add('love');
   const tuneNo = (dayNo + h) % LOVE_TUNES.length;
   lovePlay(tuneNo);
   $('lvSnd').onclick = () => {
@@ -2850,7 +2835,7 @@ const MODE_NAMES = Object.assign({}, LIVE_MODES, { mem: 'Память' });
 const LIVE_DESC = {
   path: 'Каждый день — небо дня по Джйотишу: накшатра, лунный день и планета дня, строка из Дао дэ цзин с номером главы и короткая практика. С датой рождения — лично для тебя.',
   fc: 'Печенье с советом дня по «Книге перемен» (И цзин): каждый день — одна из 64 гексаграмм, счастливые числа по китайской традиции и китайское слово дня. Личный расчёт по звезде рождения — в режиме «Путь».',
-  love: 'Каждый день — новая иллюстрация с двумя агатами и тёплая записка.',
+  love: 'Каждый день — новое послание о любви.',
   luna: 'Лунный календарь: каждый день — лунные сутки с символом, фаза Луны и её знак, что сегодня хорошо делать и что лучше отложить. По дате рождения — твой лунный день рождения.',
   tal: 'Западная астрология: каждый день — планета дня, её камень и цвет, пожелание и совет. По дате рождения — твой знак и твой камень.'
 };
@@ -3748,10 +3733,7 @@ function dayPill() {
 setInterval(dayPill, 60000);
 const loveCalendarRoot = 'https://raw.githubusercontent.com/paninsergey1965-lgtm/jadekey-tech/main/love-days/';
 const lovePrimaryRoot = location.protocol === 'capacitor:' ? 'https://jadekey.tech/love-days/' : './love-days/';
-function loveImageUrl(date, root = lovePrimaryRoot) {
-  return root + 'cards/' + date + '.jpg?v=manga1';
-}
-const firstLoveCard = {date:'2026-11-26',text:'Доброе утро. У меня к тебе дело на пять минут. Обнять. Возможно, понадобится ещё пять.'};
+const firstLoveCard = {date:loveLocalDate(new Date()),text:'Есть маленькая тайна. Ты мне нравишься. Теперь маленькой тайной меньше.'};
 let savedLoveCards = [firstLoveCard];
 function loveLocalDate(d) {
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -3768,24 +3750,8 @@ async function openLoveCalendar(s, P, chosenDate) {
     const card = cards[index];
     const label = new Date(card.date+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
     const nav = isAdmin ? '<div class="btns"><button class="btn" id="lovePrev">Назад</button><button class="btn" id="loveToday">Сегодня</button><button class="btn" id="loveNext">Дальше</button></div>' : '';
-    sheet('<div id="loveDaily"><div class="love-frame"><div class="sh-state">♥ Любовь · '+esc(label)+'</div><img alt="Иллюстрация к посланию" style="visibility:hidden"><p class="lv-msg">'+esc(card.text)+'</p></div>'+nav+'<div class="btns">'+sndBtn()+'<button class="btn main" id="again">Закрыть</button></div></div>');
+    sheet('<div id="loveDaily"><div class="love-frame"><div class="sh-state">♥ Любовь · '+esc(label)+'</div><p class="lv-msg">'+esc(card.text)+'</p></div>'+nav+'<div class="btns">'+sndBtn()+'<button class="btn main" id="again">Закрыть</button></div></div>');
     active=$('loveDaily'); $('sheet').classList.add('love');
-    const picture=active.querySelector('img');
-    picture.onload = () => {
-      picture.style.visibility = 'visible';
-      if (active !== picture.closest('#loveDaily') || !isAdmin) return;
-      for (const neighbor of [cards[index - 1], cards[index + 1]]) {
-        if (neighbor) new Image().src = loveImageUrl(neighbor.date);
-      }
-    };
-    picture.onerror = () => {
-      picture.onerror = () => {
-        picture.style.visibility = 'visible';
-        picture.alt = 'Не удалось загрузить иллюстрацию';
-      };
-      picture.src = loveImageUrl(card.date, loveCalendarRoot);
-    };
-    picture.src = loveImageUrl(card.date);
     const tuneIndex = Math.floor(Date.parse(selected+'T00:00:00Z') / 86400000) % LOVE_TUNES.length;
     bindSnd(() => loveTune(tuneIndex));
     if (selected !== lastTuneDate) {
@@ -3807,11 +3773,11 @@ async function openLoveCalendar(s, P, chosenDate) {
     if (!$('sheet').classList.contains('on') || $('loveDaily')!==active) return;
     for(const root of [lovePrimaryRoot,loveCalendarRoot]) {
      try {
-      const r=await fetch(root+'calendar.json?v=manga1',{cache:'no-cache',signal:AbortSignal.timeout(8000)});
+      const r=await fetch(root+'calendar.json?v=letters',{cache:'no-cache',signal:AbortSignal.timeout(8000)});
       if(r.ok) {
         const rows=await r.json();
         if(Array.isArray(rows) && rows.length && rows.every(c=>/^\d{4}-\d\d-\d\d$/.test(c.date)&&typeof c.text==='string')) {
-          if(rows.at(-1).date>=savedLoveCards.at(-1).date) savedLoveCards=rows;
+          if(savedLoveCards[0]===firstLoveCard || rows.at(-1).date>=savedLoveCards.at(-1).date) savedLoveCards=rows;
           if(rows.at(-1).date>loveLocalDate(new Date())) break;
         }
       }
