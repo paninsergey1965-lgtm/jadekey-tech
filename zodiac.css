@@ -1,0 +1,8 @@
+jade-zodiac{display:block;color:#f8f2ff}
+.z-profile{margin:14px auto 20px;padding:18px;border:1px solid #cdb3ff47;border-radius:16px;background:#d3b6ff0b;text-align:left}
+.z-profile h2{margin:0 0 12px;color:#dac8f7;font:500 .85rem/1.5 system-ui,sans-serif}
+.z-profile label,.z-profile dt{color:#d7c8ec;font:400 .85rem/1.4 system-ui,sans-serif}
+.z-profile input{display:block;margin-top:6px;border:1px solid #c5b0de77;border-radius:8px;padding:8px 12px;background:#2c2340;color:white;color-scheme:dark;font:inherit}
+.z-profile dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:12px 0 0}
+.z-profile dl:empty{display:none}
+.z-profile dd{margin:3px 0 0;font:400 1.35rem/1.2 ui-serif,Georgia,serif}

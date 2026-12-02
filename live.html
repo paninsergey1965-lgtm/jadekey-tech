@@ -304,6 +304,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 
 </style>
 <link rel="stylesheet" href="./love-days/love.css?v=rose2">
+<link rel="stylesheet" href="./zodiac.css"><script type="module" src="./zodiac.js"></script>
 </head>
 <body>
 
@@ -792,7 +793,7 @@ H.AddAcceleration(b.a,b.r,this.curr.gravitators[m.Uranus].r,1.292024916781969E-8
 return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prototype,{OriginBody:{configurable:!0,enumerable:!0,get:function(){return this.originBody}},Time:{configurable:!0,enumerable:!0,get:function(){return this.curr.time}}});e.GravitySimulator=H;var kd=function(a,b,c){this.time=a;this.gravitators=b;this.bodies=c}},{}]},{},[1])(1)});
 </script>
 <script type="module">
-import { initJadeKeyAccounts } from './jk-accounts.js?v=20261128-verified-activation';
+import { initJadeKeyAccounts } from './jk-accounts.js?v=zodiac-birth';
 import { initJadeKeyAdmin } from './jk-admin.js?v=20261124-08';
 import { pipeline, RawImage, env } from './vendor/transformers.min.js';
 
@@ -2975,20 +2976,6 @@ const TAL_SOFT = [
   ['Сделай малое хорошо, большое — потом.', 'Do the small thing well; the big one can come later.'],
 ];
 // западная традиция: знак зодиака по дате рождения, его управитель (индекс дня недели) и камень знака
-const TAL_ZOD = [ // [ru, en, с MMDD, управитель 0..6 (Вс..Сб), камень ru, en]
-  ['Козерог', 'Capricorn', 1222, 6, 'гранат', 'garnet'], ['Водолей', 'Aquarius', 120, 6, 'аметист', 'amethyst'], ['Рыбы', 'Pisces', 219, 4, 'аквамарин', 'aquamarine'],
-  ['Овен', 'Aries', 321, 2, 'алмаз', 'diamond'], ['Телец', 'Taurus', 420, 5, 'изумруд', 'emerald'], ['Близнецы', 'Gemini', 521, 3, 'агат', 'agate'],
-  ['Рак', 'Cancer', 621, 1, 'лунный камень', 'moonstone'], ['Лев', 'Leo', 723, 0, 'перидот', 'peridot'], ['Дева', 'Virgo', 823, 3, 'сапфир', 'sapphire'],
-  ['Весы', 'Libra', 923, 5, 'опал', 'opal'], ['Скорпион', 'Scorpio', 1023, 2, 'топаз', 'topaz'], ['Стрелец', 'Sagittarius', 1122, 4, 'бирюза', 'turquoise'],
-];
-function zodiacOf(bday) {
-  if (!bday || bday.length < 10) return null;
-  const md = +bday.slice(5, 7) * 100 + +bday.slice(8, 10);
-  let z = TAL_ZOD[0];
-  for (const r of TAL_ZOD) if (r[2] <= md && r[2] !== 1222) z = r;
-  if (md >= 1222 || md < 120) z = TAL_ZOD[0];
-  return z;
-}
 const TAL_NAKLORD = [['Кету', 'Ketu', 'кошачий глаз', "cat's eye"], ['Венера', 'Venus', 'алмаз', 'diamond'], ['Солнце', 'Sun', 'рубин', 'ruby'], ['Луна', 'Moon', 'жемчуг', 'pearl'], ['Марс', 'Mars', 'красный коралл', 'red coral'], ['Раху', 'Rahu', 'гессонит', 'hessonite'], ['Юпитер', 'Jupiter', 'жёлтый сапфир', 'yellow sapphire'], ['Сатурн', 'Saturn', 'синий сапфир', 'blue sapphire'], ['Меркурий', 'Mercury', 'изумруд', 'emerald']];
 function showTal(s, P) {
   const now = new Date(NOW().getTime() + talShift * 864e5), dn = dayNum(now), h = strHash(s.id), L = PL(), E = L !== 0;
@@ -3000,18 +2987,15 @@ function showTal(s, P) {
   const wish = bday ? (E ? `Happy birthday${P.name ? ', ' + P.name : ''}! May this year bring all you dream of.` : `С днём рождения${P.name ? ', ' + P.name : ''}! Пусть этот год принесёт всё, о чём ты мечтаешь.`) : tone === 'bad' ? TAL_SOFT[(dn + h) % TAL_SOFT.length][E ? 1 : 0] : (E ? G[12] : G[11])[(wk + h) % 4];
   const upaya = (E ? G[14] : G[13])[(wk + h) % 3];
   const date = now.toLocaleDateString(({en:'en-GB',zh:'zh-CN'})[window.JK_LANG]||'ru-RU', { day: 'numeric', month: 'long', weekday: 'long' });
-  const Z = zodiacOf(P.bday);
-  const PN = ['Солнце', 'Луна', 'Марс', 'Меркурий', 'Юпитер', 'Венера', 'Сатурн'];
   const T = (ru, en) => E ? en : ru;
   sheet(`<div class="tl-k">✦ ${T('Твой талисман', 'Your talisman')}</div><img class="tl-img" src="${s.thumb || ''}" alt=""><div class="sh-name" style="text-align:center">${esc(P.name || '')}</div>
+    <jade-zodiac lang="${esc(window.JK_LANG || 'ru')}" birthday="${esc(P.bday || '')}"></jade-zodiac>
     <div class="pt-date" style="text-align:center">${esc(date)}</div>
     <div class="tl-k" style="margin-top:12px">${bday ? T('Особый день', 'A special day') : T('Пожелание дня', 'Wish of the day')}</div><div class="tl-wish">${esc(wish)}</div>
     <div class="tl-g"><div class="tl-gh"><i style="background:${G[7]}"></i>${T('Сегодня день', 'Today is the day of')} ${E ? G[1] : ['Солнца', 'Луны', 'Марса', 'Меркурия', 'Юпитера', 'Венеры', 'Сатурна'][vara]} <span>${G[2]}</span></div>
-      <div class="tl-row"><span>${T('Камень дня', 'Stone of the day')}<b>${E ? G[4] : G[3]}</b></span><span style="text-align:right">${T('Цвет дня', 'Colour of the day')}<b>${E ? G[6] : G[5]}</b></span></div>
+      <div class="tl-row"><span style="text-align:right">${T('Цвет дня', 'Colour of the day')}<b>${E ? G[6] : G[5]}</b></span></div>
       <div class="tl-fav">${tone === 'bad' ? `${T('Сегодня мягко: день помогает', 'Gently today: the day helps with')} ${E ? G[10] : G[9]}, ${T('но не новым начинаниям', 'but not with new beginnings')}.` : `${T('День благоволит', 'The day favours')} ${E ? G[10] : G[9]}.`}</div></div>
     <div class="tl-rit">${T('Совет дня', 'Tip of the day')}: ${esc(upaya)}</div>
-    ${Z ? `<div class="tl-lord">${T('Твой знак', 'Your sign')} — <b>${E ? Z[1] : Z[0]}</b>, ${T('управитель', 'ruler')} — <b>${E ? TAL_GRAHA[Z[3]][1] : PN[Z[3]]}</b>, ${T('твой камень', 'your stone')} — <b>${E ? Z[5] : Z[4]}</b>.${Z[3] === vara ? ' ' + (tone === 'bad' ? T('Сегодня день твоей планеты — береги силы для своего.', 'Today is your planet\'s day — save your strength for what is yours.') : T('Сегодня день твоей планеты — твой день силы.', 'Today is your planet\'s day — your day of strength.')) : ''}</div>` : `<div class="tl-lord">${T('Укажи день рождения — и талисман узнает твой знак и твой камень.', 'Add your birthday and the talisman will know your sign and your stone.')}</div>`}
-    <p class="sh-note" style="text-align:center;font-size:12px;opacity:.75">${T('Планеты дней недели, знаки и камни — по западной астрологической традиции.', 'Weekday planets, signs and stones follow the Western astrological tradition.')}</p>
     <div class="btns">${sndBtn()}${demoOk() ? `<button class="btn" id="tlNext">${T('Демо: завтра ›', 'Demo: tomorrow ›')}</button>` : ''}<button class="btn main" id="again">${T('Закрыть', 'Close')}</button></div>`);
   $('sheet').classList.add('tal'); fxRise(['✦', '·', '✧'], [G[7], '#d5c6ff', '#ffffff'], 24);
   playWav(synthWav('bowl')); bindSnd(() => synthWav('bowl'));
@@ -3333,6 +3317,13 @@ async function showLive(s, scanned) {
   const tier = s.mode === 'ny' ? 'luna' : s.mode, open = unlockedModes(tier), pick = ls.get('jk2_view_' + s.id);
   const view = open.includes(pick) ? pick : tier;
   const Q = Object.assign({}, P, { name: P.name || P.to || '', to: P.to || P.name || '' });
+  const viewer = myUid();
+  if (view === 'tal' && viewer && (viewer === p.recipient || (viewer === p.owner && !p.recipient))) {
+    try {
+      const owner = await accountRecovery.ownerProfile(viewer, { birthdayOnly: true });
+      if (owner && viewer === myUid()) Q.bday = owner.bday;
+    } catch (_) { /* Use the birthday saved with the stone. */ }
+  }
   if (view === 'love') { openLoveCalendar(s, Q); return; }
   else if (view === 'luna') showLuna(s, Q);
   else if (view === 'fc') showFortune(s, Q);

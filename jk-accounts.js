@@ -89,7 +89,7 @@ export function initJadeKeyAccounts(ctx) {
     return true;
   }
 
-  async function ownerProfile(uid = ctx.myUid()) {
+  async function ownerProfile(uid = ctx.myUid(), { birthdayOnly = false } = {}) {
     if (!uid || uid !== ctx.myUid()) return null;
     const token = await ctx.anonToken(false);
     if (!token || ctx.myUid() !== uid) throw new Error('Войди в свой аккаунт');
@@ -97,7 +97,9 @@ export function initJadeKeyAccounts(ctx) {
       const doc = await ctx.fsReq('GET', 'jk2_clients/' + encodeURIComponent(uid) + '/profile/birth', token);
       if (ctx.myUid() !== uid) throw new Error('Аккаунт изменился');
       const p = Object.fromEntries(Object.entries(doc.fields || {}).map(([k,v]) => [k,v.stringValue]));
-      return p.name && p.bday && p.btime && p.btz ? p : null;
+      if (p.name && p.bday && p.btime && p.btz) return p;
+      if (birthdayOnly && p.bday) return p.name ? { name: p.name, bday: p.bday } : { bday: p.bday };
+      return null;
     } catch (error) { if (error.status === 404) return null; throw error; }
   }
 
