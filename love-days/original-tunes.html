@@ -1,0 +1,34 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Первые мелодии JADEKEY</title><style>body{background:#e5bac6;color:#482938;font:18px system-ui;margin:0}main{max-width:28rem;margin:10vh auto;padding:24px}h1{font:32px Georgia,serif}button{display:block;width:100%;margin:12px 0;padding:16px;background:#fff3f6;color:#482938;border:1px solid #bc8496;border-radius:12px;font:inherit;text-align:left}</style><main><h1>Первые мелодии «Любви»</h1><div id="tracks"></div></main><script>
+function wavUrl(samples, rate) {
+  const n = samples.length, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const W = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  W(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); W(8, 'WAVE'); W(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); W(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, samples[i])) * 32767, true);
+  return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }));
+}
+const LOVE_TUNES = [
+  [72, 76, 79, 84, 83, 81, 79, 76, 77, 81, 84, 81, 79, 76, 72],
+  [79, 81, 84, 88, 86, 84, 81, 79, 76, 79, 81, 84, 86, 84, 79],
+  [76, 79, 83, 84, 88, 86, 84, 83, 81, 84, 79, 76, 77, 74, 72],
+  [84, 79, 76, 79, 84, 88, 86, 83, 79, 83, 86, 84, 81, 77, 72]];
+const loveTuneCache = {};
+function loveTune(k) {
+  if (loveTuneCache[k]) return loveTuneCache[k];
+  const rate = 22050, notes = LOVE_TUNES[k], step = 0.34, out = new Float32Array(Math.ceil((notes.length * step + 2.8) * rate));
+  const add = (midi, t0, amp) => {
+    const f = 440 * Math.pow(2, (midi - 69) / 12), i0 = Math.floor(t0 * rate), len = Math.min(out.length - i0, Math.floor(2.5 * rate));
+    for (let i = 0; i < len; i++) { const t = i / rate, w = 2 * Math.PI * f * t; out[i0 + i] += amp * (Math.sin(w) * Math.exp(-t * 3.2) + 0.32 * Math.sin(2 * w) * Math.exp(-t * 5) + 0.12 * Math.sin(4.2 * w) * Math.exp(-t * 9)); }
+  };
+  notes.forEach((m, i) => {
+    const t = 0.05 + i * step;
+    add(m, t, 0.26); if (i % 4 === 0) add(m - 24, t, 0.14);
+    if (i === notes.length - 1) { add(m + 4, t + 0.03, 0.18); add(m + 7, t + 0.06, 0.18); }
+  });
+  return loveTuneCache[k] = wavUrl(out, rate);
+}
+
+const player=new Audio(),buttons=[];
+function labels(){buttons.forEach((b,k)=>b.textContent=(player.src===loveTuneCache[k]&&!player.paused?'Ⅱ':'▶')+'　Мелодия '+(k+1))}
+LOVE_TUNES.forEach((_,k)=>{const b=document.createElement('button');buttons.push(b);document.getElementById('tracks').append(b);b.onclick=()=>{const url=loveTune(k);if(player.src===url&&!player.paused){player.pause();return}player.src=url;player.play().catch(labels)}});['pause','play','ended'].forEach(e=>player.addEventListener(e,labels));labels();
+</script></html>
