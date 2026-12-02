@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Любовь · JADEKEY</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#20191e;color:#422739;font-family:system-ui,sans-serif;display:grid;min-height:100svh;place-items:center;padding:20px}main{width:min(100%,36rem)}article{background:#fff6eb;border:1px solid #e8caba;border-radius:20px;min-height:57svh;padding:clamp(24px,7vw,50px);display:flex;flex-direction:column;justify-content:center;text-align:center;gap:1.75rem}h1,time{font:500 .92rem system-ui;color:#804153;margin:0}p{margin:0;font:clamp(1.55rem,5.9vw,2.4rem)/1.35 Georgia,serif;text-wrap:balance}nav{display:flex;justify-content:center;gap:8px;margin:18px auto}button{background:#432f39;color:#fff4ea;border:1px solid #826575;border-radius:24px;padding:12px 16px;font:inherit;cursor:pointer}button:disabled{opacity:.45}
+</style><main><article aria-live="polite"><h1>♥ Любовь</h1><p id="note">Открываем послание…</p><time id="day"></time></article><nav aria-label="Выбор дня"><button id="prev" disabled>Назад</button><button id="today" disabled>Сегодня</button><button id="next" disabled>Дальше</button></nav></main>
+<script>
+const el=id=>document.getElementById(id);
+let cards=[],index=0;
+function currentIndex(){
+  const now=new Date(),date=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+  const next=cards.findIndex(card=>card.date>date);
+  return next<0?cards.length-1:Math.max(0,next-1);
+}
+function show(i){
+  index=i;
+  const card=cards[i];
+  el('note').textContent=card.text;
+  el('day').dateTime=card.date;
+  el('day').textContent=new Date(card.date+'T12:00:00').toLocaleDateString('ru-RU',{year:'numeric',month:'long',day:'numeric'});
+  el('prev').disabled=i===0;el('next').disabled=i===cards.length-1;el('today').disabled=i===currentIndex();
+}
+el('prev').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);el('today').onclick=()=>show(currentIndex());
+fetch('./calendar.json?v=letters',{cache:'no-cache'}).then(response=>{if(!response.ok)throw Error();return response.json()}).then(rows=>{cards=rows;show(currentIndex())}).catch(()=>{el('note').textContent='Не удалось загрузить послание. Обнови страницу.'});
+</script></html>
