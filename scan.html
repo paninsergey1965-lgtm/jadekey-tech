@@ -2177,12 +2177,12 @@ function loveUnlock() {   // iOS lets a page play sound later only if the elemen
 document.addEventListener('touchend', loveUnlock, true); document.addEventListener('click', loveUnlock, true);
 const loveMuted = () => { try { return localStorage.getItem('jk2_mute') === '1'; } catch (e) { return false; } };
 function loveStop() { try { loveAudio.pause(); } catch (e) {} }
-const loveTrack = './snd/short-kiss.mp3';
+const loveTrack = './snd/original-love-1.wav';
 function syncLoveButton() {
   const button = $('lvSnd');
   if (!button || !button.hasAttribute('data-music-box')) return;
   const playing = !loveAudio.paused && !loveAudio.ended && loveAudio.src === new URL(loveTrack, location.href).href;
-  button.textContent = playing ? 'Ⅱ' : '▶';
+  button.textContent = playing ? '🔊' : '🔇';
   button.setAttribute('aria-label', playing ? 'Приостановить звук' : 'Послушать звук');
   button.title = button.getAttribute('aria-label');
 }

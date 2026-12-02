@@ -29,6 +29,6 @@ function loveTune(k) {
 }
 
 const player=new Audio(),buttons=[];
-function labels(){buttons.forEach((b,k)=>b.textContent=(player.src===loveTuneCache[k]&&!player.paused?'Ⅱ':'▶')+'　Мелодия '+(k+1))}
+function labels(){buttons.forEach((b,k)=>b.textContent=(player.src===loveTuneCache[k]&&!player.paused?'🔊':'🔈')+'　Мелодия '+(k+1))}
 LOVE_TUNES.forEach((_,k)=>{const b=document.createElement('button');buttons.push(b);document.getElementById('tracks').append(b);b.onclick=()=>{const url=loveTune(k);if(player.src===url&&!player.paused){player.pause();return}player.src=url;player.play().catch(labels)}});['pause','play','ended'].forEach(e=>player.addEventListener(e,labels));labels();
 </script></html>
