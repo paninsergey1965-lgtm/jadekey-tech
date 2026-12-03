@@ -429,8 +429,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
       <div class="role-switch" id="roleSwitch" style="display:none" aria-label="Режим сканера"><span>Режим:</span><button type="button" id="roleBuyer">Тест покупателя</button><button type="button" id="roleAdmin">Администратор</button></div>
       <div id="pvNotice" class="preview-notice">Предпросмотр покупателя. Регистрация отключена.</div>
       <h1>Живой камень</h1>
-      <div class="sub">Наведи камеру на камень.</div>
-      <button class="btn main" id="lvStart">Найти камень</button>
+      <button class="btn main" id="lvStart" style="display:none">Оживить камень</button>
 
       <div class="h2" id="lvMineTitle">Мои камни</div>
       <div id="lvMine"></div>
@@ -4133,7 +4132,7 @@ function liveDone() {
 }
 async function liveHome() {
   stopCam(); LV.busy = false;
-  $('lvStart').textContent = activationMatch ? 'Оживить камень' : 'Найти камень';
+  $('lvStart').style.display = activationMatch ? '' : 'none';
   $('lvHomeBox').style.display = ''; $('lvWiz').style.display = 'none';
   if (buyerPreviewActive()) {
     $('lvMine').innerHTML = '<p class="sub">Здесь появятся камни, которые ты оживишь.</p>';
@@ -4208,12 +4207,7 @@ $('lvStart').onclick = () => {
     $('pvForm').scrollIntoView({ block: 'start' });
     return;
   }
-  if (activationMatch) {
-    requestWebActivation();
-    return;
-  }
-  tab('scan');
-  $('shutter').click();
+  if (activationMatch) requestWebActivation();
 };
 $('lvShoot').onclick = () => { if (LV.busy) { cancelCapture(); return; } if (LV.step === 1) LV.hidden = false; liveCapture(LV.step === 0 ? 'A' : 'B'); };
 $('lvHidden').onclick = () => { if (LV.busy || LV.src?.shopState) return; LV.hidden = true; LV.b = null; lvQ(null); lvVerdict('ok', 'Хватит одной стороны.'); lvNav(); };
@@ -5251,7 +5245,7 @@ const accountRecovery = initJadeKeyAccounts({
     const match = activationMatch;
     if (!match) return true;
     try { startLiveWizard(uid, match, profile); }
-    catch (error) { activationMatch = null; $('lvStart').textContent = 'Найти камень'; toast(error.message, 6000); }
+    catch (error) { activationMatch = null; $('lvStart').style.display = 'none'; toast(error.message, 6000); }
     return true;
   },
   setSession(result) {
