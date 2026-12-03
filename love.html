@@ -1,1 +1,10 @@
-<!doctype html><meta charset="utf-8"><title>JadeKey Love</title><meta http-equiv="refresh" content="0; url=scan.html?love=1"><a href="scan.html?love=1">JadeKey Love</a>
+<!doctype html>
+<meta charset="utf-8">
+<title>JadeKey Love</title>
+<script>
+  const destination = new URL('./scan.html', location.href);
+  destination.search = location.search;
+  destination.searchParams.set('love', '1');
+  location.replace(destination);
+</script>
+<noscript><a href="scan.html?love=1">JadeKey Love</a></noscript>

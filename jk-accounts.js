@@ -34,7 +34,12 @@ export function initJadeKeyAccounts(ctx) {
 
   async function authCall(endpoint, payload) {
     const response = await fetch(`${API}${endpoint}?key=${encodeURIComponent(ctx.firebaseKey)}`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload)
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(endpoint === 'accounts:sendOobCode' ? { 'X-Firebase-Locale': window.JK_LANG || 'ru' } : {})
+      },
+      body: JSON.stringify(payload)
     });
     const result = await response.json().catch(() => ({}));
     if (!response.ok || result.error) {
@@ -346,10 +351,10 @@ export function initJadeKeyAccounts(ctx) {
       const intendedEmail = validEmail(user.email);
       const serverEmail = result.email ? validEmail(result.email) : null;
       if (serverEmail && serverEmail !== intendedEmail) throw new Error('Адрес в ответе сервера не совпал с адресом аккаунта.');
-      lastVerificationAttempt = { email: intendedEmail, time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), accepted: true };
+      lastVerificationAttempt = { email: intendedEmail, time: new Date().toLocaleTimeString(window.JK_LANG || 'ru', { hour: '2-digit', minute: '2-digit' }), accepted: true };
       ctx.toast(`Сервер принял запрос для ${intendedEmail}. Проверь почту, включая «Спам».`, 7000);
     } catch (error) {
-      if (requestedEmail) lastVerificationAttempt = { email: requestedEmail, time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), accepted: false, error: friendlyError(error) };
+      if (requestedEmail) lastVerificationAttempt = { email: requestedEmail, time: new Date().toLocaleTimeString(window.JK_LANG || 'ru', { hour: '2-digit', minute: '2-digit' }), accepted: false, error: friendlyError(error) };
       ctx.toast(friendlyError(error), 6500);
     }
     finally { busy = false; await display(); }
@@ -403,11 +408,11 @@ export function initJadeKeyAccounts(ctx) {
       try {
         const sent = await authCall('accounts:sendOobCode', { requestType: 'VERIFY_EMAIL', idToken: result.idToken });
         if (sent.email && validEmail(sent.email) !== email) throw new Error('Адрес в ответе сервера не совпал с адресом аккаунта.');
-        lastVerificationAttempt = { email, time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), accepted: true };
+        lastVerificationAttempt = { email, time: new Date().toLocaleTimeString(window.JK_LANG || 'ru', { hour: '2-digit', minute: '2-digit' }), accepted: true };
         await display();
         ctx.toast('Аккаунт создан! Сервер принял запрос на письмо подтверждения.', 7500);
       } catch (error) {
-        lastVerificationAttempt = { email, time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }), accepted: false, error: friendlyError(error) };
+        lastVerificationAttempt = { email, time: new Date().toLocaleTimeString(window.JK_LANG || 'ru', { hour: '2-digit', minute: '2-digit' }), accepted: false, error: friendlyError(error) };
         await display();
         ctx.toast(`Аккаунт создан, но сервер отклонил запрос на письмо: ${friendlyError(error)} Используй «Отправить письмо ещё раз».`, 8000);
       }
