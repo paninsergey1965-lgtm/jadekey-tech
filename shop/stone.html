@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><script src="/shop/language.js?v=1"></script><link rel="stylesheet" href="/shop/language.css?v=1"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Камень JADEKEY</title><meta name="theme-color" content="#ffffff"><link rel="icon" href="/icons/icon-180.png">
 <style>
@@ -68,6 +68,7 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
 .md:focus-within{outline:2px solid var(--red)}
 </style><link rel="stylesheet" href="/shop/product-refresh.css?v=2"><link rel="stylesheet" href="/shop/maison-product.css?v=1"></head><body>
 <header class="top"><div><a class="cap l" href="/shop/?v=inventory4#catalog">Каталог</a><a class="mark" href="/shop/?v=inventory4#catalog">JADE<b>KEY</b></a><a class="cap r" href="/scan.html">Сканер</a></div></header>
+<nav class="shop-languages" aria-label="Language"><a lang="ru" hreflang="ru" data-shop-lang="ru" href="?lang=ru">RU</a><a lang="en" hreflang="en" data-shop-lang="en" href="?lang=en">EN</a></nav>
 
 <p id="availability" role="status">Загружаем камень…</p>
 <section class="prod" style="display:none"><div class="ph"><img id="photo" alt="Фото камня"></div>
@@ -107,8 +108,9 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
 <script src="/shop/checkout-fields.js"></script>
 <script>
 (() => {
+  const {t, price, paymentError} = window.JKShop;
   const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go');
-  const PR = {"fc": 1900, "love": 2900, "luna": 3500, "tal": 4200, "path": 5500}, NM = {"fc": "Печенье", "luna": "Луна", "love": "Love", "tal": "Талисман", "path": "Путь"}, fmt = n => n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
+  const PR = {"fc": 1900, "love": 2900, "luna": 3500, "tal": 4200, "path": 5500}, NM = {"fc": "Печенье", "luna": "Луна", "love": "Love", "tal": "Талисман", "path": "Путь"};
   document.querySelector('#modes input[value="love"]').checked = true;
   const sid = new URLSearchParams(location.search).get('s');
   const service = 'https://functions.yandexcloud.net/d4eif8g25o2652dmff0v';
@@ -118,21 +120,21 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
       if (!/^[A-Za-z0-9]{20}$/.test(sid || '')) throw new Error();
       const {readStone} = await import('/shop/inventory-v3.js?v=prices1');
       const stone = await readStone(sid);
-      if (!stone || stone.state !== 'available') { status.textContent='Камень сейчас недоступен для покупки.'; return; }
+      if (!stone || stone.state !== 'available') { status.textContent=t('Камень сейчас недоступен для покупки.'); return; }
       Object.assign(PR, stone.prices);
       for (const input of document.querySelectorAll('#modes input')) {
-        input.closest('label').querySelector('i').textContent = fmt(PR[input.value]) + ' ₽';
+        input.closest('label').querySelector('i').textContent = price(PR[input.value]);
       }
       upd();
-      document.getElementById('title').textContent='Камень '+stone.name;
+      document.getElementById('title').textContent=t('Камень') + ' ' + stone.name;
       document.getElementById('photo').src=stone.photo;
       document.querySelector('.prod').style.display=''; status.hidden=true;
-    } catch (_) { status.textContent='Не удалось загрузить камень. Обновите страницу.'; }
+    } catch (_) { status.textContent=t('Не удалось загрузить камень. Обновите страницу.'); }
   }
   load();
   const mode = () => (document.querySelector('#modes input:checked') || {}).value || 'tal';
   let label = '';
-  const upd = () => { const m = mode(); label = 'Оплатить ' + fmt(PR[m]) + ' ₽ · ' + NM[m]; go.textContent = label; document.getElementById('pr').textContent = fmt(PR[m]) + ' ₽'; };
+  const upd = () => { const m = mode(); label = t('Оплатить') + ' ' + price(PR[m]) + ' · ' + t(NM[m]); go.textContent = label; document.getElementById('pr').textContent = price(PR[m]); };
   document.getElementById('modes').onchange = upd; upd();
   const fields = f.elements;
   const addressTitle = document.getElementById('address-title');
@@ -148,24 +150,24 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
     apartmentFields.hidden = !apartment;
     fields.addressType.disabled = cdekPoint;
     fields.apartment.disabled = fields.entrance.disabled = !apartment;
-    addressTitle.textContent = cdekPoint ? 'Адрес пункта выдачи СДЭК' : 'Адрес доставки';
+    addressTitle.textContent = cdekPoint ? t('Адрес пункта выдачи СДЭК') : t('Адрес доставки');
 
     const [postalCode, city, street, house, flat, entrance] =
       ['postalCode', 'city', 'street', 'house', 'apartment', 'entrance'].map(value);
     const addressParts = [postalCode, city, street, 'д. ' + house];
-    if (apartment) addressParts.push('кв. ' + flat, 'подъезд ' + entrance);
+    if (apartment) addressParts.push('кв. ' + flat, 'подъезд ' + (/^no number$/i.test(entrance) ? 'без номера' : entrance));
     if (cdekPoint) addressParts.unshift('Пункт выдачи СДЭК');
     const address = addressParts.join(', ');
     const complete = /^[0-9]{6}$/.test(postalCode) && /\p{L}/u.test(city) &&
       /[\p{L}\d]/u.test(street) && /\d/.test(house) &&
-      (!apartment || (/\d/.test(flat) && (/\d/.test(entrance) || /^без номера$/i.test(entrance))));
+      (!apartment || (/\d/.test(flat) && (/\d/.test(entrance) || /^(без номера|no number)$/i.test(entrance))));
     fields.address.value = complete && address.length <= 200 ? address : '';
     const hint = complete && !fields.address.value
-      ? 'Сократите адрес до 200 символов. Используйте общепринятые сокращения.'
-      : 'Для оплаты заполните имя, телефон, почту и ' + (
-        cdekPoint ? 'полный адрес пункта СДЭК с индексом из 6 цифр.'
-          : apartment ? 'адрес с индексом из 6 цифр, номером квартиры и подъездом.'
-            : 'адрес дома с индексом из 6 цифр.');
+      ? t('Сократите адрес до 200 символов. Используйте общепринятые сокращения.')
+      : t('Для оплаты заполните имя, телефон, почту и') + ' ' + (
+        cdekPoint ? t('полный адрес пункта СДЭК с индексом из 6 цифр.')
+          : apartment ? t('адрес с индексом из 6 цифр, номером квартиры и подъездом.')
+            : t('адрес дома с индексом из 6 цифр.'));
     if (checkoutHint.textContent !== hint) checkoutHint.textContent = hint;
   }
   for (const event of ['input', 'change', 'focusin']) f.addEventListener(event, syncAddress);
@@ -187,16 +189,16 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
     let attempt = sessionStorage.getItem(storageKey);
     if (!attempt) { attempt = crypto.randomUUID(); sessionStorage.setItem(storageKey,attempt); }
     d.attempt = attempt;
-    if (!d.name.trim() || !d.phone.trim() || !/^\S+@\S+\.\S+$/.test(d.email)) { err.textContent = 'Заполните имя, телефон и почту — на неё придёт чек.'; return; }
+    if (!d.name.trim() || !d.phone.trim() || !/^\S+@\S+\.\S+$/.test(d.email)) { err.textContent = t('Заполните имя, телефон и почту — на неё придёт чек.'); return; }
 
-    checkout.setBusy(true); go.textContent = 'Переходим к оплате…';
+    checkout.setBusy(true); go.textContent = t('Переходим к оплате…');
     try {
       const r = await fetch('https://functions.yandexcloud.net/d4eif8g25o2652dmff0v', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
       const j = await r.json();
       if (j.newAttempt) sessionStorage.removeItem(storageKey);
       if (j.paymentUrl) { location.href = j.paymentUrl; return; }
-      err.textContent = j.message || 'Не удалось создать платёж. Напишите нам: jadekey1965@gmail.com';
-    } catch (x) { err.textContent = 'Нет связи с платёжной системой. Попробуйте ещё раз.'; }
+      err.textContent = paymentError(j.message);
+    } catch (x) { err.textContent = t('Нет связи с платёжной системой. Попробуйте ещё раз.'); }
     checkout.setBusy(false); go.textContent = label;
   };
 })();

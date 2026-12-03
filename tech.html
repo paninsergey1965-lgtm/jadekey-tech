@@ -358,10 +358,27 @@ Our task is to teach technology to read it.</p>
 </footer>
 
 <script>
-function setLang(l) {
+function setLang(l, remember = true) {
+  document.documentElement.lang = l;
+  if (remember) {
+    try { localStorage.setItem('jk2_lang', l); } catch {}
+    const url = new URL(location.href); url.searchParams.set('lang', l); history.replaceState(null, '', url);
+  }
+  document.getElementById('scan-stone-btn').textContent = l === 'en' ? 'Scan a stone' : 'Сканировать камень';
+  document.querySelector('#scan-qr-modal p').textContent = l === 'en' ? 'Scan this QR code with your phone' : 'Отсканируйте QR-код телефоном';
+  const qr = document.querySelector('#scan-qr-modal img');
+  qr.alt = l === 'en' ? 'QR code for the scanner' : 'QR код сканера';
+  const qrUrl = new URL(qr.src);
+  qrUrl.searchParams.set('data', 'https://jadekey.tech/scan.html?lang=' + l);
+  qr.src = qrUrl.href;
   document.body.className = l;
   document.querySelectorAll('.lang-btn').forEach((b,i) => b.classList.toggle('on',(i===0&&l==='ru')||(i===1&&l==='en')));
 }
+const requestedLang = new URLSearchParams(location.search).get('lang');
+let previousLang;
+try { previousLang = localStorage.getItem('jk2_lang'); } catch {}
+const siteLang = requestedLang || previousLang || (/^(ru|uk|be|kk|zh)/i.test(navigator.language) ? 'ru' : 'en');
+setLang(siteLang === 'en' ? 'en' : 'ru', false);
 const obs = new IntersectionObserver(entries => {
   entries.forEach(e => { if(e.isIntersecting) e.target.classList.add('show'); });
 }, {threshold:0.08});
@@ -384,7 +401,7 @@ const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
 btn.addEventListener('click', function() {
   if (isMobile) {
-    window.location.href = scanUrl;
+    window.location.href = scanUrl + '?lang=' + document.documentElement.lang;
   } else {
     modal.style.display = 'flex';
   }
@@ -419,22 +436,22 @@ if (closeBtn) {
 </style>
 
 <section id="use-cases" class="use-cases-section">
-  <h2 class="use-cases-title">Применения JadeKey</h2>
+  <h2 class="use-cases-title" data-ru>Применения JadeKey</h2><h2 class="use-cases-title" data-en>JadeKey applications</h2>
   <div class="use-case-grid">
     <div class="use-case-card">
       <div class="use-case-icon">◆</div>
-      <h3>Искусство</h3>
-      <p>Аутентификация картин и коллекционных предметов через микроструктуру природного камня.</p>
+      <h3 data-ru>Искусство</h3><h3 data-en>Art</h3>
+      <p data-ru>Аутентификация картин и коллекционных предметов через микроструктуру природного камня.</p><p data-en>Authenticate paintings and collectibles using the microstructure of natural stone.</p>
     </div>
     <div class="use-case-card">
       <div class="use-case-icon">◆</div>
-      <h3>Сумки и аксессуары</h3>
-      <p>Уникальный цифровой паспорт для каждого изделия, привязанный к физической структуре материала.</p>
+      <h3 data-ru>Сумки и аксессуары</h3><h3 data-en>Bags and accessories</h3>
+      <p data-ru>Уникальный цифровой паспорт для каждого изделия, привязанный к физической структуре материала.</p><p data-en>Give each item a unique digital passport linked to the physical structure of its material.</p>
     </div>
     <div class="use-case-card use-case-soon">
       <div class="use-case-icon">◆</div>
-      <h3>Часы</h3>
-      <p>Скоро — демонстрация на примере часов.</p>
+      <h3 data-ru>Часы</h3><h3 data-en>Watches</h3>
+      <p data-ru>Скоро — демонстрация на примере часов.</p><p data-en>A demonstration with a watch is coming soon.</p>
     </div>
   </div>
 </section>

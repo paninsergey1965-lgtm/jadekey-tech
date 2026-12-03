@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><script src="/shop/language.js?v=1"></script><link rel="stylesheet" href="/shop/language.css?v=1"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="canonical" href="https://jadekey.tech/shop/upgrade.html"><meta name="robots" content="noindex">
 <title>Сменить режим камня — JadeKey</title><meta name="theme-color" content="#ffffff"><link rel="icon" href="/icons/icon-180.png">
 <style>
@@ -65,6 +65,7 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
 .md:focus-within{outline:2px solid var(--red)}
 </style></head><body>
 <header class="top"><div><a class="cap l" href="/shop/">Каталог</a><a class="mark" href="/shop/">JADE<b>KEY</b></a><a class="cap r" href="/scan.html">Сканер</a></div></header>
+<nav class="shop-languages" aria-label="Language"><a lang="ru" hreflang="ru" data-shop-lang="ru" href="?lang=ru">RU</a><a lang="en" hreflang="en" data-shop-lang="en" href="?lang=en">EN</a></nav>
 
 <section class="page" style="max-width:620px">
 <h1>Сменить режим камня</h1>
@@ -86,10 +87,10 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
 </form>
 <script>
 (() => {
+  const {t, price, paymentError} = window.JKShop;
   const M = [['fc','Печенье',1900,'Совет дня по «Книге перемен»'],['love','Love',2900,'Каждый день новое признание'],['luna','Луна',3500,'Лунный календарь: лунные сутки, фаза и знак Луны'],['tal','Талисман',4200,'Западная астрология: знак, камень и совет дня'],['path','Путь',5500,'Джйотиш по дате рождения, Дао и практика']];
   const q = new URLSearchParams(location.search), sid = (q.get('s') || '').slice(0, 64);
   const f = document.getElementById('f'), err = document.getElementById('err'), go = document.getElementById('go'), box = document.getElementById('modes'), sel = document.getElementById('from');
-  const fmt = n => n.toLocaleString('ru-RU').replace(/\u00a0/g, ' ');
   if (M.some(x => x[0] === q.get('m'))) sel.value = q.get('m');
   if (sid) document.getElementById('stoneL').style.display = 'none';
   if (sid && M.some(x => x[0] === q.get('m'))) document.getElementById('fromL').style.display = 'none';
@@ -99,44 +100,44 @@ footer small{display:block;max-width:1100px;margin:18px auto 0;font:400 12px/1.6
   const cost = (a, b) => b[2] - base(a);
   const draw = () => {
     const cur = M.find(x => x[0] === sel.value);
-    if (!cur) { box.style.display = 'none'; go.disabled = true; go.textContent = 'Выбери режимы'; return; }
+    if (!cur) { box.style.display = 'none'; go.disabled = true; go.textContent = t('Выбери режимы'); return; }
     const prev = (box.querySelector('input:checked') || {}).value;
     const opts = M.filter(x => x[2] > base(cur) && !(cur[0] === 'love' && x[0] === 'fc'));
-    if (!opts.length) { box.innerHTML = '<legend>Чем станет камень</legend><p>У камня уже самый полный режим — «Путь».</p>'; box.style.display = ''; who.style.display = 'none'; go.disabled = true; go.textContent = 'Нечего менять'; return; }
-    box.innerHTML = '<legend>Чем станет камень</legend>' + opts.map(x => `<label class="md"><input type="radio" name="to" value="${x[0]}"${x[0] === prev ? ' checked' : ''}><b>${x[1]}</b><i>${fmt(cost(cur, x))} ₽</i><small>${x[3]}</small></label>`).join('');
+    if (!opts.length) { box.innerHTML = `<legend>${t('Чем станет камень')}</legend><p>${t('У камня уже самый полный режим — «Путь».')}</p>`; box.style.display = ''; who.style.display = 'none'; go.disabled = true; go.textContent = t('Нечего менять'); return; }
+    box.innerHTML = `<legend>${t('Чем станет камень')}</legend>` + opts.map(x => `<label class="md"><input type="radio" name="to" value="${x[0]}"${x[0] === prev ? ' checked' : ''}><b>${t(x[1])}</b><i>${price(cost(cur, x))}</i><small>${t(x[3])}</small></label>`).join('');
     box.style.display = '';
     upd();
   };
   const upd = () => {
-    const cur = M.find(x => x[0] === sel.value), t = M.find(x => x[0] === (box.querySelector('input:checked') || {}).value);
-    const tm = t && t[0]; who.style.display = SOLO.includes(tm) ? '' : 'none';
+    const cur = M.find(x => x[0] === sel.value), target = M.find(x => x[0] === (box.querySelector('input:checked') || {}).value);
+    const tm = target && target[0]; who.style.display = SOLO.includes(tm) ? '' : 'none';
     document.getElementById('btL').style.display = tm === 'path' ? '' : 'none'; document.getElementById('bzL').style.display = tm === 'path' ? '' : 'none';
-    document.getElementById('bdL').textContent = tm === 'path' ? 'Дата рождения владельца' : 'Дата рождения владельца — по желанию';
-    go.disabled = !(cur && t); go.textContent = cur && t ? 'Оплатить ' + fmt(cost(cur, t)) + ' ₽ · ' + cur[1] + ' → ' + t[1] : 'Выбери, чем станет камень';
+    document.getElementById('bdL').textContent = tm === 'path' ? t('Дата рождения владельца') : t('Дата рождения владельца — по желанию');
+    go.disabled = !(cur && target); go.textContent = cur && target ? t('Оплатить') + ' ' + price(cost(cur, target)) + ' · ' + t(cur[1]) + ' → ' + t(target[1]) : t('Выбери, чем станет камень');
   };
   sel.onchange = draw; box.onchange = upd; draw();
   f.onsubmit = async (e) => {
     e.preventDefault(); err.textContent = '';
-    if (!f.pd.checked) { err.textContent = 'Отметьте согласие на обработку персональных данных.'; return; }
-    const d = Object.fromEntries(new FormData(f)), t = (box.querySelector('input:checked') || {}).value;
-    if (!d.from || !t) { err.textContent = 'Выбери, какой режим сейчас и каким он станет.'; return; }
-    if (!sid && !d.stone.trim()) { err.textContent = 'Напиши, как назван камень или кому подарен — иначе мы его не найдём.'; return; }
-    if (!d.name.trim() || !d.phone.trim() || !/^\S+@\S+\.\S+$/.test(d.email)) { err.textContent = 'Заполните имя, телефон и почту — на неё придёт чек.'; return; }
-    if (SOLO.includes(t) && !(d.nm || '').trim()) { err.textContent = 'Напиши, как обращаться к владельцу камня.'; return; }
-    if (t === 'path' && !d.bd) { err.textContent = 'Для «Пути» нужна дата рождения владельца.'; return; }
+    if (!f.pd.checked) { err.textContent = t('Отметьте согласие на обработку персональных данных.'); return; }
+    const d = Object.fromEntries(new FormData(f)), target = (box.querySelector('input:checked') || {}).value;
+    if (!d.from || !target) { err.textContent = t('Выбери, какой режим сейчас и каким он станет.'); return; }
+    if (!sid && !d.stone.trim()) { err.textContent = t('Напиши, как назван камень или кому подарен — иначе мы его не найдём.'); return; }
+    if (!d.name.trim() || !d.phone.trim() || !/^\S+@\S+\.\S+$/.test(d.email)) { err.textContent = t('Заполните имя, телефон и почту — на неё придёт чек.'); return; }
+    if (SOLO.includes(target) && !(d.nm || '').trim()) { err.textContent = t('Напиши, как обращаться к владельцу камня.'); return; }
+    if (target === 'path' && !d.bd) { err.textContent = t('Для «Пути» нужна дата рождения владельца.'); return; }
     let note;
     if (sid) {
-      const u = new URLSearchParams({ am: sid, to: t }); if (d.nm) u.set('nm', d.nm.trim().slice(0, 20)); if (d.bd) u.set('bd', d.bd); if (d.bt) u.set('bt', d.bt); if (d.bz && t === 'path') u.set('bz', d.bz);
+      const u = new URLSearchParams({ am: sid, to: target }); if (d.nm) u.set('nm', d.nm.trim().slice(0, 20)); if (d.bd) u.set('bd', d.bd); if (d.bt) u.set('bt', d.bt); if (d.bz && target === 'path') u.set('bz', d.bz);
       note = 'https://jadekey.tech/scan.html?' + u.toString();
-    } else note = 'Смена режима, камень «' + d.stone.trim() + '»' + (d.nm ? ' · ' + d.nm : '') + (d.bd ? ' · ДР ' + d.bd : '') + (d.bt ? ' ' + d.bt : '') + (d.bz && t === 'path' ? ' · ' + (document.getElementById('bz').selectedOptions[0] || {}).text : '');
-    const body = { id: 'up:' + d.from + '-' + t, sid, nm: (d.nm || '').trim(), bd: d.bd || '', bt: d.bt || '', bz: t === 'path' ? (d.bz || '') : '', name: d.name, phone: d.phone, email: d.email, delivery: 'pickup', address: '', comment: (note + (d.comment ? ' · ' + d.comment : '')).slice(0, 200) };
-    const label = go.textContent; go.disabled = true; go.textContent = 'Переходим к оплате…';
+    } else note = 'Смена режима, камень «' + d.stone.trim() + '»' + (d.nm ? ' · ' + d.nm : '') + (d.bd ? ' · ДР ' + d.bd : '') + (d.bt ? ' ' + d.bt : '') + (d.bz && target === 'path' ? ' · ' + (document.getElementById('bz').selectedOptions[0] || {}).text : '');
+    const body = { id: 'up:' + d.from + '-' + target, sid, nm: (d.nm || '').trim(), bd: d.bd || '', bt: d.bt || '', bz: target === 'path' ? (d.bz || '') : '', name: d.name, phone: d.phone, email: d.email, delivery: 'pickup', address: '', comment: (note + (d.comment ? ' · ' + d.comment : '')).slice(0, 200) };
+    const label = go.textContent; go.disabled = true; go.textContent = t('Переходим к оплате…');
     try {
       const r = await fetch('https://functions.yandexcloud.net/d4eif8g25o2652dmff0v', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
       const j = await r.json();
       if (j.paymentUrl) { location.href = j.paymentUrl; return; }
-      err.textContent = j.message || 'Не удалось создать платёж. Напишите нам: jadekey1965@gmail.com';
-    } catch (x) { err.textContent = 'Нет связи с платёжной системой. Попробуйте ещё раз.'; }
+      err.textContent = paymentError(j.message);
+    } catch (x) { err.textContent = t('Нет связи с платёжной системой. Попробуйте ещё раз.'); }
     go.disabled = false; go.textContent = label;
   };
 })();

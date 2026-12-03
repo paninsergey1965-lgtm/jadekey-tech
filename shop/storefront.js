@@ -6,6 +6,8 @@
   const grid = document.getElementById('product-grid');
   if (!grid) return;
 
+  const {english, t, price: rub, localizedLink} = window.JKShop;
+  const stoneName = name => t('Камень') + ' ' + name;
   let loadFailed = false;
   try {
     const {readStock,readStone} = await import('/shop/inventory-v3.js?v=prices1');
@@ -16,7 +18,7 @@
     }
     for (const stone of stock) {
       if (!/^[a-zA-Z0-9]{20}$/.test(stone.id) || !/^L[ -]?\d+$/i.test(stone.name) || stone.state === 'reserved') continue;
-      const img = new Image(); img.alt = 'Камень ' + stone.name;
+      const img = new Image(); img.alt = stoneName(stone.name);
       readStone(stone.id).then(current=>{
         if (!current?.photo.startsWith('data:image/jpeg;base64,')) return;
         img.src=current.photo;
@@ -27,21 +29,21 @@
       }).catch(()=>{});
       if (stone.state === 'sold') {
         const tile = document.createElement('div'), label = document.createElement('strong');
-        label.textContent = stone.name + ' · Продан'; tile.append(img,label);
+        label.textContent = stone.name + ' · ' + t('Продан'); tile.append(img,label);
         document.getElementById('sold-grid').append(tile); document.getElementById('sold-archive').hidden=false;
         continue;
       }
       if (stone.state !== 'available') continue;
-      const card = document.createElement('article'), href='/shop/stone.html?s='+stone.id;
+      const card = document.createElement('article'), href=localizedLink('/shop/stone.html?s='+stone.id);
       card.className='product-card';
       Object.assign(card.dataset,{id:stone.id,name:stone.name,filter:'',stock:'available',price:String(Math.min(...Object.values(stone.prices))),image:stone.photo,href});
-      card.innerHTML='<div class="product-media"><a class="product-image-link"></a><button type="button" class="favorite-button">♡</button></div><div class="product-details"><h3><a></a></h3><p class="product-price">от 2 900 ₽</p><div class="product-actions"><a class="detail-link">Подробнее</a><button type="button" class="add-button">В корзину</button></div></div>';
+      card.innerHTML=`<div class="product-media"><a class="product-image-link"></a><button type="button" class="favorite-button">♡</button></div><div class="product-details"><h3><a></a></h3><p class="product-price"></p><div class="product-actions"><a class="detail-link">${t('Подробнее')}</a><button type="button" class="add-button">${t('В корзину')}</button></div></div>`;
       card.querySelectorAll('a').forEach(a=>a.href=href);
       card.querySelector('.product-image-link').append(img);
-      card.querySelector('h3 a').textContent='Камень '+stone.name;
+      card.querySelector('h3 a').textContent=stoneName(stone.name);
       card.querySelector('.favorite-button').dataset.favorite=stone.id;
       card.querySelector('.add-button').dataset.add=stone.id;
-      card.querySelector('.product-price').textContent = 'от ' + Number(card.dataset.price).toLocaleString('ru-RU') + ' ₽';
+      card.querySelector('.product-price').textContent = t('от') + ' ' + rub(card.dataset.price);
       grid.append(card);
 
     }
@@ -68,7 +70,6 @@
   const cartPrice = document.getElementById('cart-price');
   const favoriteKey = 'jadekey:shop:favorites:v1';
   const cartKey = 'jadekey:shop:cart:v1';
-  const rub = value => Number(value).toLocaleString('ru-RU').replace(/\u00a0/g, ' ') + ' ₽';
   const normalized = value => String(value || '').toLocaleLowerCase('ru').replace(/ё/g, 'е').trim();
   const read = key => { try { return JSON.parse(localStorage.getItem(key)); } catch (_) { return null; } };
   const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (_) {} };
@@ -98,7 +99,7 @@
         (activeFilter === 'favorites' ? favorites.has(card.dataset.id) :
           activeFilter === 'order' ? card.dataset.stock === 'order' :
             card.dataset.filter.split(' ').includes(activeFilter));
-      const matchesSearch = !q || normalized(card.dataset.name).includes(q);
+      const matchesSearch = !q || normalized(stoneName(card.dataset.name)).includes(q);
       const show = matchesFilter && matchesSearch;
       card.hidden = !show;
       if (show) visible++;
@@ -108,17 +109,17 @@
     sorted.sort((a, b) => {
       if (criterion === 'price-asc') return Number(a.dataset.price) - Number(b.dataset.price) || Number(a.dataset.position) - Number(b.dataset.position);
       if (criterion === 'price-desc') return Number(b.dataset.price) - Number(a.dataset.price) || Number(a.dataset.position) - Number(b.dataset.position);
-      if (criterion === 'name') return a.dataset.name.localeCompare(b.dataset.name, 'ru');
+      if (criterion === 'name') return a.dataset.name.localeCompare(b.dataset.name, english ? 'en' : 'ru');
       return Number(a.dataset.position) - Number(b.dataset.position);
     });
     sorted.forEach(card => grid.append(card));
     empty.hidden = visible !== 0;
-    empty.querySelector('h3').textContent = cards.length ? 'Ничего не найдено' : loadFailed ? 'Не удалось загрузить каталог' : 'Сейчас в продаже нет камней';
-    empty.querySelector('p').textContent = cards.length ? 'Попробуйте другой запрос.' : loadFailed ? 'Обновите страницу.' : 'Новые камни появятся здесь.';
+    empty.querySelector('h3').textContent = cards.length ? t('Ничего не найдено') : loadFailed ? t('Не удалось загрузить каталог') : t('Сейчас в продаже нет камней');
+    empty.querySelector('p').textContent = cards.length ? t('Попробуйте другой запрос.') : loadFailed ? t('Обновите страницу.') : t('Новые камни появятся здесь.');
     const reset = document.getElementById('reset-filters');
     reset.hidden = !cards.length && !loadFailed;
-    reset.textContent = loadFailed ? 'Повторить загрузку' : 'Показать все камни';
-    count.textContent = visible + ' ' + (visible % 10 === 1 && visible % 100 !== 11 ? 'камень' : visible % 10 >= 2 && visible % 10 <= 4 && (visible % 100 < 12 || visible % 100 > 14) ? 'камня' : 'камней');
+    reset.textContent = loadFailed ? t('Повторить загрузку') : t('Показать все камни');
+    count.textContent = english ? visible + (visible === 1 ? ' stone' : ' stones') : visible + ' ' + (visible % 10 === 1 && visible % 100 !== 11 ? 'камень' : visible % 10 >= 2 && visible % 10 <= 4 && (visible % 100 < 12 || visible % 100 > 14) ? 'камня' : 'камней');
   }
 
   function renderFavorites() {
@@ -127,7 +128,7 @@
       const selected = favorites.has(button.dataset.favorite);
       button.textContent = selected ? '♥' : '♡';
       button.setAttribute('aria-pressed', String(selected));
-      button.setAttribute('aria-label', (selected ? 'Убрать из избранного: ' : 'В избранное: ') + byId.get(button.dataset.favorite).querySelector('h3').textContent);
+      button.setAttribute('aria-label', t(selected ? 'Убрать из избранного:' : 'В избранное:') + ' ' + byId.get(button.dataset.favorite).querySelector('h3').textContent);
     });
   }
 
@@ -139,7 +140,7 @@
     if (!card) {
       const p = document.createElement('p');
       p.className = 'cart-empty';
-      p.textContent = 'Пока пусто. Добавьте камень из коллекции.';
+      p.textContent = t('Пока пусто. Добавьте камень из коллекции.');
       content.append(p);
       return;
     }
@@ -151,11 +152,11 @@
     const body = document.createElement('div');
     const category = document.createElement('p');
     category.className = 'cart-item-category';
-    category.textContent = card.dataset.stock === 'order' ? 'Под заказ · 2–3 дня' : 'В наличии';
+    category.textContent = card.dataset.stock === 'order' ? t('Под заказ · 2–3 дня') : t('В наличии');
     const title = document.createElement('h3');
     title.textContent = card.querySelector('h3').textContent;
     const price = document.createElement('p');
-    price.textContent = 'от ' + rub(card.dataset.price);
+    price.textContent = t('от') + ' ' + rub(card.dataset.price);
     body.append(category, title, price);
     item.append(img, body);
     content.append(item);

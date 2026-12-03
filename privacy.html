@@ -18,11 +18,23 @@
   hr{border:0;border-top:1px solid var(--line);margin:48px 0}
   a{color:var(--jade)}
 </style>
-</head>
+<script>
+  const policyLang = new URLSearchParams(location.search).get('lang') || (location.hash === '#english' ? 'en' : '');
+  if (policyLang === 'en' || policyLang === 'ru') {
+    document.documentElement.lang = policyLang;
+    document.documentElement.dataset.policyLang = policyLang;
+    if (policyLang === 'en') document.title = 'JadeKey — Privacy Policy';
+  }
+</script>
+<style>
+  [data-policy-lang="en"] #policy-ru, [data-policy-lang="ru"] #policy-en, [data-policy-lang] #policy-divider { display:none }
+</style></head>
 <body>
 <main>
   <div class="word">Jade<i>Key</i></div>
+  <nav aria-label="Language"><a lang="ru" href="?lang=ru">Русский</a> · <a lang="en" href="?lang=en#english">English</a></nav>
 
+  <section lang="ru" id="policy-ru">
   <h1>Политика конфиденциальности</h1>
   <small>Приложение JadeKey для iOS и сайт jadekey.tech · проект обновления от 23 ноября 2026</small>
   <h2>Кто мы</h2>
@@ -67,7 +79,9 @@
   <h2>Дети</h2>
   <p>Сервис не предназначен для сбора данных о детях. Если камень дарят ребёнку, имена и поздравление вписывает взрослый.</p>
 
-  <hr>
+  </section>
+  <hr id="policy-divider">
+  <section lang="en" id="policy-en">
 
   <h1 lang="en" id="english">Privacy Policy</h1>
   <small>JadeKey iOS app and jadekey.tech · proposed update 23 November 2026</small>
@@ -106,6 +120,7 @@
 
   <h2>Children</h2>
   <p>The service is not intended to collect children's data. When a stone is a gift for a child, an adult enters the names and greeting.</p>
+</section>
 </main>
 </body>
 </html>
