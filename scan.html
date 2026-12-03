@@ -1852,7 +1852,22 @@ async function identify(cv, status = () => {}) {
   if (!q0) return { state: 'nostone' };
   const gq = gvecOf(q0.f);
   // coarse prefilter by one mean vector, then the exact geometric check on the closest few
-  const ranked = stones.filter(s => s.gv && !s.consumed).map(s => ({ s, sc: dot(gq, s.gv) })).sort((a, b) => b.sc - a.sc).slice(0, 4);
+  // Older activations can lack a copy of the reverse-side fingerprint.
+  // Match using its original patches, then open the existing live stone.
+  const candidates = stones.filter(s => s.gv && !s.consumed);
+  const liveByCatalog = new Map();
+  for (const live of candidates.filter(s => s.mode && !s.of && s.catalogId)) {
+    liveByCatalog.set(live.catalogId, liveByCatalog.has(live.catalogId) ? null : live);
+  }
+  const liveForSide = new Map();
+  for (const side of stones) {
+    if (!side.gv || !side.consumed || side.mode || !side.of) continue;
+    const live = liveByCatalog.get(side.of);
+    if (!live || candidates.some(s => s.g === side.g)) continue;
+    liveForSide.set(side.id, live);
+    candidates.push(side);
+  }
+  const ranked = candidates.map(s => ({ s, sc: dot(gq, s.gv) })).sort((a, b) => b.sc - a.sc).slice(0, 4);
   const rect = q0.b.rect > 0.9, mine = myIds();
   let best = null;
   for (const { s } of ranked) {
@@ -1870,7 +1885,8 @@ async function identify(cv, status = () => {}) {
       if (q === 270 && !rect && verdictOf(local) === 'yes') break;
     }
     if (!local) continue;
-    const entry = { stone: s, res: local, score: local.ratio * local.inl.length + (mine.has(s.id) || mine.has(s.of) ? 1 : 0) };
+    const target = liveForSide.get(s.id) || s;
+    const entry = { stone: target, res: local, score: local.ratio * local.inl.length + (mine.has(target.id) || mine.has(target.of) ? 1 : 0) };
     if (!best || entry.score > best.score) best = entry;
     if (verdictOf(local) === 'yes' && local.inl.length >= MIN_INLIERS * 1.5) break;
   }
