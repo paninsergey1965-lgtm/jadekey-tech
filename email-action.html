@@ -11,25 +11,35 @@
 <body>
   <h1>Подтверждение почты JadeKey</h1>
   <p id="status">Проверяем ссылку…</p>
+  <script src="./jk-english.js"></script>
   <script>
   (() => {
     const params = new URLSearchParams(location.search);
+    const lang = window.JKEnglish.language();
+    const t = value => lang === 'en' ? window.JKEnglish.translate(value) : value;
+    if (lang === 'en') {
+      document.documentElement.lang = lang;
+      document.title = t(document.title);
+      document.querySelector('h1').textContent = document.title;
+    }
     const code = params.get('oobCode');
     const mode = params.get('mode');
     const destination = params.get('continueUrl');
     const status = document.getElementById('status');
+    status.textContent = t(status.textContent);
     try {
       if (mode !== 'signIn' || !code || !destination) throw new Error('Ссылка неполная или не предназначена для входа.');
       const url = new URL(destination);
       if (url.origin !== location.origin || !/^\/(scan|live)\.html$/.test(url.pathname)) {
         throw new Error('Некорректный адрес продолжения.');
       }
+      if (!url.searchParams.has('lang')) url.searchParams.set('lang', lang);
       url.searchParams.set('mode', 'signIn');
       url.searchParams.set('oobCode', code);
       location.replace(url.href);
     } catch (e) {
-      status.textContent = `${e.message} Открой JadeKey и запроси новое письмо.`;
-      const link = document.createElement('a'); link.href = '/scan.html'; link.textContent = 'Вернуться в JadeKey';
+      status.textContent = `${t(e.message)} ${t('Открой JadeKey и запроси новое письмо.')}`;
+      const link = document.createElement('a'); link.href = '/scan.html?lang=' + lang; link.textContent = t('Вернуться в JadeKey');
       status.append(document.createElement('br'), link);
     }
   })();

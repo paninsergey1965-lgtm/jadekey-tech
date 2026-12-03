@@ -6,13 +6,28 @@
 <body class="love-page"><main><article class="love-frame" aria-live="polite">
 <h1 class="love-kicker">✦ Любовь</h1><img class="love-portrait" src="../img/stone-pink.jpg" alt="Розовый камень из коллекции JADEKEY">
 <time class="love-date" id="day"></time><div class="love-letter"><p id="note">Открываем послание…</p></div></article><nav aria-label="Выбор дня"><button id="prev" disabled>Назад</button><button id="today" disabled>Сегодня</button><button id="next" disabled>Дальше</button><button id="sound" aria-label="Включить звук">🔇</button></nav><audio hidden style="display:none" autoplay preload="metadata" aria-label="Первая мелодия Любви" src="../snd/original-love-1.wav"></audio></main>
+<script src="../jk-english.js"></script>
 <script>
+const lang = window.JKEnglish.language();
+const t = value => lang === 'en' ? window.JKEnglish.translate(value) : value;
+if (lang === 'en') {
+  document.documentElement.lang = 'en';
+  document.title = t(document.title);
+  for (const selector of ['h1','#prev','#today','#note']) {
+    const element = document.querySelector(selector);
+    element.textContent = t(element.textContent);
+  }
+  document.querySelector('#next').textContent = 'Next';
+  document.querySelector('nav').setAttribute('aria-label', 'Choose a day');
+  document.querySelector('img').alt = t(document.querySelector('img').alt);
+}
 const track=document.querySelector('audio'), sound=document.getElementById('sound');
 function syncSound(){
   const playing=!track.paused && !track.ended;
   sound.textContent=playing?'🔊':'🔇';
-  sound.setAttribute('aria-label',playing?'Приостановить звук':'Включить звук');
+  sound.setAttribute('aria-label',t(playing?'Приостановить звук':'Включить звук'));
 }
+syncSound();
 sound.onclick=()=>{if(track.paused) track.play().catch(syncSound); else track.pause()};
 for(const event of ['play','pause','ended','error']) track.addEventListener(event,syncSound);
 
@@ -26,11 +41,11 @@ function currentIndex(){
 function show(i){
   index=i;
   const card=cards[i];
-  el('note').textContent=card.text;
+  el('note').textContent=lang === 'en' ? card.en || t('Дневное послание пока недоступно.') : card.text;
   el('day').dateTime=card.date;
-  el('day').textContent=new Date(card.date+'T12:00:00').toLocaleDateString('ru-RU',{year:'numeric',month:'long',day:'numeric'});
+  el('day').textContent=new Date(card.date+'T12:00:00').toLocaleDateString(lang === 'en' ? 'en-GB' : 'ru-RU',{year:'numeric',month:'long',day:'numeric'});
   el('prev').disabled=i===0;el('next').disabled=i===cards.length-1;el('today').disabled=i===currentIndex();
 }
 el('prev').onclick=()=>show(index-1);el('next').onclick=()=>show(index+1);el('today').onclick=()=>show(currentIndex());
-fetch('./calendar.json?v=letters',{cache:'no-cache'}).then(response=>{if(!response.ok)throw Error();return response.json()}).then(rows=>{cards=rows;show(currentIndex())}).catch(()=>{el('note').textContent='Не удалось загрузить послание. Обнови страницу.'});
+fetch('./calendar.json?v=bilingual-letters',{cache:'no-cache'}).then(response=>{if(!response.ok)throw Error();return response.json()}).then(rows=>{cards=rows;show(currentIndex())}).catch(()=>{el('note').textContent=t('Не удалось загрузить послание. Обнови страницу.')});
 </script></html>

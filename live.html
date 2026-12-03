@@ -432,6 +432,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 <div id="toast"></div>
 <div class="veil" id="veil"><div class="ring"></div><div id="veilTxt"></div></div>
 
+<script src="./jk-english.js"></script>
 <script>
 // ---------- language (RU / EN / ZH) ----------
 (() => {
@@ -489,14 +490,20 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
   const tr = s => {
     if (lang === 'ru' || !s || !CYR.test(s)) return s;
     const t = s.trim();
+    if (lang === 'en' && window.JKEnglish) {
+      const english = window.JKEnglish.translate(s, key => D[key]?.[0]);
+      if (english !== s) return english;
+    }
     let o = D[t] ? D[t][LI] : null;
     if (o == null) for (const [re, en, zh] of R) if (re.test(t)) { o = t.replace(re, LI ? zh : en); break; }
     if (o == null && t.includes(' · ')) { const parts = t.split(' · '); if (parts.every(p => D[p])) o = parts.map(p => D[p][LI]).join(' · '); }
-    return o == null ? s : s.replace(t, o);
+    return o == null ? s : s.replace(t, () => o);
   };
   window.JK_T = tr;
-  const ATTR = ['placeholder', 'aria-label', 'title'];
+  const ATTR = ['placeholder', 'aria-label', 'title', 'alt'];
   const walk = n => {
+    const element = n.nodeType === 1 ? n : n.parentElement;
+    if (element?.closest('script, style, textarea, [translate="no"]')) return;
     if (n.nodeType === 3) { const v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v; return; }
     if (n.nodeType !== 1 || n.tagName === 'SCRIPT' || n.tagName === 'STYLE') return;
     for (const a of ATTR) if (n.hasAttribute(a)) { const v = tr(n.getAttribute(a)); if (v !== n.getAttribute(a)) n.setAttribute(a, v); }
@@ -504,6 +511,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
   };
   if (lang !== 'ru') {
     document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = tr(document.title);
     walk(document.body);
     new MutationObserver(ms => { for (const m of ms) { if (m.type === 'childList') m.addedNodes.forEach(walk); else walk(m.target); } })
       .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTR });
@@ -793,8 +801,8 @@ H.AddAcceleration(b.a,b.r,this.curr.gravitators[m.Uranus].r,1.292024916781969E-8
 return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prototype,{OriginBody:{configurable:!0,enumerable:!0,get:function(){return this.originBody}},Time:{configurable:!0,enumerable:!0,get:function(){return this.curr.time}}});e.GravitySimulator=H;var kd=function(a,b,c){this.time=a;this.gravitators=b;this.bodies=c}},{}]},{},[1])(1)});
 </script>
 <script type="module">
-import { initJadeKeyAccounts } from './jk-accounts.js?v=zodiac-birth';
-import { initJadeKeyAdmin } from './jk-admin.js?v=20261124-08';
+import { initJadeKeyAccounts } from './jk-accounts.js?v=english-email';
+import { initJadeKeyAdmin } from './jk-admin.js?v=english-confirm';
 import { pipeline, RawImage, env } from './vendor/transformers.min.js';
 
 // model, library and wasm are served from this site (no CDN / Cloudflare R2 — works in Russia without VPN)
@@ -1747,7 +1755,7 @@ function bindRows() { document.querySelectorAll('#sheet .row[data-url]').forEach
 function stoneCard(s, state, extra = '') {
   const label = { found: 'Узнал', unknown: 'Не узнал', unsure: 'Не уверен', info: 'Камень' }[state] || '';
   const cls = state === 'unknown' ? 'bad' : state === 'unsure' ? 'warn' : '';
-  return `<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state ${cls}">${label}</div><div class="sh-name">${esc(s.name)}</div>${s.jk ? `<span class="sh-jk">${esc(s.jk)}</span>` : ''}</div></div>${extra}`;
+  return `<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state ${cls}">${label}</div><div translate="no" class="sh-name">${esc(s.name)}</div>${s.jk ? `<span class="sh-jk">${esc(s.jk)}</span>` : ''}</div></div>${extra}`;
 }
 
 async function ownerLine(s) {
@@ -2179,7 +2187,7 @@ $('search').oninput = renderColl;
 function showInfo(s) {
   if (s.mode) {
     const sides = stones.filter(x => x.of === s.id).length + 1;
-    sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">Живой камень · ${MODE_NAMES[s.mode] || ''}</div><div class="sh-name">${esc(s.name || '')}</div><div class="sh-note" style="margin:0;font-size:13px">${sides === 2 ? 'две стороны' : 'одна сторона'} · ${new Date(s.created || 0).toLocaleDateString('ru-RU')}</div></div></div><div class="rows"><button class="row" id="lvOpen"><span><b>Открыть как получатель</b><small>Посмотреть послание этого камня</small></span></button><button class="row" id="amOpen"><span><b>Сменить режим</b><small>Печенье, Love, Луна, Талисман, Путь</small></span></button></div><div class="btns"><button class="btn danger" id="del">Удалить</button><button class="btn main" id="again">Закрыть</button></div>`);
+    sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">Живой камень · ${MODE_NAMES[s.mode] || ''}</div><div translate="no" class="sh-name">${esc(s.name || '')}</div><div class="sh-note" style="margin:0;font-size:13px">${sides === 2 ? 'две стороны' : 'одна сторона'} · ${new Date(s.created || 0).toLocaleDateString(window.JK_LANG || 'ru')}</div></div></div><div class="rows"><button class="row" id="lvOpen"><span><b>Открыть как получатель</b><small>Посмотреть послание этого камня</small></span></button><button class="row" id="amOpen"><span><b>Сменить режим</b><small>Печенье, Love, Луна, Талисман, Путь</small></span></button></div><div class="btns"><button class="btn danger" id="del">Удалить</button><button class="btn main" id="again">Закрыть</button></div>`);
     $('again').onclick = hideSheet;
     $('lvOpen').onclick = () => showLive(s);
     $('amOpen').onclick = () => adminMode(s);
@@ -3020,7 +3028,7 @@ function showTal(s, P) {
   const upaya = (E ? G[14] : G[13])[(wk + h) % 3];
   const date = now.toLocaleDateString(({en:'en-GB',zh:'zh-CN'})[window.JK_LANG]||'ru-RU', { day: 'numeric', month: 'long', weekday: 'long' });
   const T = (ru, en) => E ? en : ru;
-  sheet(`<div class="tl-k">✦ ${T('Твой талисман', 'Your talisman')}</div><img class="tl-img" src="${s.thumb || ''}" alt=""><div class="sh-name" style="text-align:center">${esc(P.name || '')}</div>
+  sheet(`<div class="tl-k">✦ ${T('Твой талисман', 'Your talisman')}</div><img class="tl-img" src="${s.thumb || ''}" alt=""><div translate="no" class="sh-name" style="text-align:center">${esc(P.name || '')}</div>
     <jade-zodiac lang="${esc(window.JK_LANG || 'ru')}" birthday="${esc(P.bday || '')}"></jade-zodiac>
     <div class="pt-date" style="text-align:center">${esc(date)}</div>
     <div class="tl-k" style="margin-top:12px">${bday ? T('Особый день', 'A special day') : T('Пожелание дня', 'Wish of the day')}</div><div class="tl-wish">${esc(wish)}</div>
@@ -3275,7 +3283,7 @@ function dayPill() {
 }
 setInterval(dayPill, 60000);
 const loveCalendarRoot = 'https://raw.githubusercontent.com/paninsergey1965-lgtm/jadekey-tech/main/love-days/';
-const firstLoveCard = {date:loveLocalDate(new Date()),text:'Есть маленькая тайна. Ты мне нравишься. Теперь маленькой тайной меньше.'};
+const firstLoveCard = {date:loveLocalDate(new Date()),text:'Есть маленькая тайна. Ты мне нравишься. Теперь маленькой тайной меньше.',en:'Small secret: I like you. One less secret now.'};
 let savedLoveCards = [firstLoveCard];
 function loveLocalDate(d) {
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
@@ -3290,12 +3298,12 @@ async function openLoveCalendar(s, P, chosenDate) {
     const next = cards.findIndex(c => c.date > selected);
     const index = next < 0 ? cards.length-1 : Math.max(0,next-1);
     const card = cards[index];
-    const label = new Date(card.date+'T12:00:00').toLocaleDateString(undefined,{day:'numeric',month:'long',year:'numeric'});
-    const nav = isAdmin ? '<div class="btns"><button class="btn" id="lovePrev">Назад</button><button class="btn" id="loveToday">Сегодня</button><button class="btn" id="loveNext">Дальше</button></div>' : '';
+    const label = new Date(card.date+'T12:00:00').toLocaleDateString(window.JK_LANG,{day:'numeric',month:'long',year:'numeric'});
+    const nav = isAdmin ? '<div class="btns"><button class="btn" id="lovePrev">Назад</button><button class="btn" id="loveToday">Сегодня</button><button class="btn" id="loveNext">' + (window.JK_LANG === 'en' ? 'Next' : 'Дальше') + '</button></div>' : '';
     const photo = s.thumb || stones.find(stone => stone.id === s.id)?.thumb;
     const portrait = `<img class="love-portrait" src="${photo ? esc(photo) : './img/stone-pink.jpg'}" alt="${photo ? 'Твой камень' : 'Камень из коллекции JADEKEY'}">`;
-    const owner = P.name ? `<div class="love-owner">${esc(P.name)}</div>` : '';
-    sheet(`<div id="loveDaily"><div class="love-frame"><div class="love-kicker">✦ Любовь</div>${portrait}${owner}<time class="love-date" datetime="${card.date}">${esc(label)}</time><div class="love-letter"><p>${esc(card.text)}</p></div></div>${nav}<div class="btns">${sndBtn()}<button class="btn main" id="again">Закрыть</button></div></div>`);
+    const owner = P.name ? `<div translate="no" class="love-owner">${esc(P.name)}</div>` : '';
+    sheet(`<div id="loveDaily"><div class="love-frame"><div class="love-kicker">✦ Любовь</div>${portrait}${owner}<time class="love-date" datetime="${card.date}">${esc(label)}</time><div class="love-letter"><p>${esc(window.JK_LANG === 'en' ? (card.en || window.JK_T('Дневное послание пока недоступно.')) : card.text)}</p></div></div>${nav}<div class="btns">${sndBtn()}<button class="btn main" id="again">Закрыть</button></div></div>`);
     active=$('loveDaily'); $('sheet').classList.add('love');
     bindLoveButton();
     if (soundedDate !== selected) {
@@ -3317,12 +3325,22 @@ async function openLoveCalendar(s, P, chosenDate) {
     if (!$('sheet').classList.contains('on') || $('loveDaily')!==active) return;
     for(const root of ['./love-days/',loveCalendarRoot]) {
      try {
-      const r=await fetch(root+'calendar.json?v=letters',{cache:'no-cache',signal:AbortSignal.timeout(8000)});
+      const r=await fetch(root+'calendar.json?v=bilingual-letters',{cache:'no-cache',signal:AbortSignal.timeout(8000)});
       if(r.ok) {
         const rows=await r.json();
         if(Array.isArray(rows) && rows.length && rows.every(c=>/^\d{4}-\d\d-\d\d$/.test(c.date)&&typeof c.text==='string')) {
+          // A legacy mirror may still serve Russian-only rows. Keep English by date
+          // only when the source letter matches, and try the other copy if needed.
+          if (window.JK_LANG === 'en') {
+            const previous = new Map(savedLoveCards.map(card => [card.date, card]));
+            for (const card of rows) {
+              const old = previous.get(card.date);
+              if (!card.en && old?.text === card.text) card.en = old.en;
+            }
+            if (!rows.some(card => typeof card.en === 'string' && card.en.trim())) continue;
+          }
           if(savedLoveCards[0]===firstLoveCard || rows.at(-1).date>=savedLoveCards.at(-1).date) savedLoveCards=rows;
-          if(rows.at(-1).date>loveLocalDate(new Date())) break;
+          if(rows.at(-1).date>loveLocalDate(new Date()) && (window.JK_LANG !== 'en' || rows.find(c => c.date === selected)?.en)) break;
         }
       }
      } catch {}
@@ -3505,7 +3523,7 @@ function liveForm() {
   }
   const modes = LV.lock ? [[m, LIVE_MODES[m]]] : Object.entries(LIVE_MODES);
   $('lvForm').innerHTML = `<div class="seg" id="lvMode">${modes.map(([k, n]) => `<button class="${k === m ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div><p class="sub" style="margin:8px 0 0">${LIVE_DESC[m]}</p>${LV.lock ? '<p class="sub" style="margin:6px 0 0">Этот режим куплен вместе с камнем. Другой режим можно открыть потом на сайте jadekey.tech.</p>' : ''}${f}
-    <label class="sub" style="display:flex;align-items:flex-start;gap:10px;margin-top:16px"><input type="checkbox" id="lvConsent" ${P.consented ? 'checked' : ''} style="width:22px;height:22px;flex-shrink:0"><span>Согласен на обработку ${m === 'love' ? 'имени' : 'имени и даты рождения'} для персональных посланий JadeKey. <a href="/privacy.html" target="_blank" rel="noopener">Политика конфиденциальности</a>.</span></label>`;
+    <label class="sub" style="display:flex;align-items:flex-start;gap:10px;margin-top:16px"><input type="checkbox" id="lvConsent" ${P.consented ? 'checked' : ''} style="width:22px;height:22px;flex-shrink:0"><span>Согласен на обработку ${m === 'love' ? 'имени' : 'имени и даты рождения'} для персональных посланий JadeKey. <a href="https://jadekey.tech/privacy.html${window.JK_LANG === 'en' ? '#english' : ''}" target="_blank" rel="noopener">Политика конфиденциальности</a>.</span></label>`;
   $('lvForm').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { liveCollect(); LV.mode = b.dataset.m; liveForm(); });
   $('lvForm').querySelectorAll('[data-t]').forEach(b => b.onclick = () => { liveCollect(); P.tone = b.dataset.t; liveForm(); });
   $('lvForm').querySelectorAll('[data-k]').forEach(b => b.onclick = () => { liveCollect(); P.kid = b.dataset.k === '1'; liveForm(); });
@@ -3570,6 +3588,7 @@ async function liveSave() {
 }
 function shareButtons(link, text) {
   // one clear action: the phone's own share sheet (Telegram, WhatsApp, Messages…); fallback list only if there is none
+  text = window.JK_T(text);
   const u = encodeURIComponent(link), tx = encodeURIComponent(text);
   return { html: `<div class="btns"><button class="btn main" id="shGo">Отправить ссылку</button></div><div id="shAlt" style="display:none"><div class="lvlink">${esc(link)}</div><div class="btns"><button class="btn" id="shTg">Telegram</button><button class="btn" id="shWa">WhatsApp</button><button class="btn" id="shCopy">Скопировать</button></div></div>`,
     bind: () => {
@@ -4203,7 +4222,7 @@ function showPath(s, P) {
   const md = `${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const bday = P.bday && P.bday.slice(5) === md;
   const T = (ru, en, zh) => [ru, en, zh][L];
-  let html = `<div class="tl-k">✦ ${T('Путь', 'Path', '道路')}</div><img class="tl-img" src="${s.thumb || ''}" alt=""><div class="sh-name" style="text-align:center">${esc(P.name || '')}</div><div class="pt-date">${esc(date)}</div>`;
+  let html = `<div class="tl-k">✦ ${T('Путь', 'Path', '道路')}</div><img class="tl-img" src="${s.thumb || ''}" alt=""><div translate="no" class="sh-name" style="text-align:center">${esc(P.name || '')}</div><div class="pt-date">${esc(date)}</div>`;
   if (pc) {
     const N = PATH_NAK[pc.nak], k = pc.tithi % 15, TI = k === 0 ? (pc.tithi === 15 ? PATH_FULL : PATH_NEW) : PATH_TITHI[k - 1];
     const paksha = pc.tithi === 15 || pc.tithi === 30 ? '' : (pc.tithi < 15 ? T('растущая Луна', 'waxing Moon', '上弦月') : T('убывающая Луна', 'waning Moon', '下弦月'));
@@ -4289,10 +4308,13 @@ function lunaSvg(a) {
 }
 function showLuna(s, P) {
   const A = window.Astronomy, now = new Date(NOW().getTime() + lunaShift * 864e5), name = P.name || P.to || '';
-  const hm = d => d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
-  const dm = d => d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
-  const date = now.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', weekday: 'long' });
-  const up = x => x.charAt(0).toUpperCase() + x.slice(1) + '.';
+  const hm = d => d.toLocaleTimeString(window.JK_LANG || 'ru', { hour: '2-digit', minute: '2-digit' });
+  const dm = d => d.toLocaleDateString(window.JK_LANG || 'ru', { day: 'numeric', month: 'long' });
+  const date = now.toLocaleDateString(window.JK_LANG || 'ru', { day: 'numeric', month: 'long', weekday: 'long' });
+  const up = value => {
+    const text = window.JK_T(value);
+    return text.charAt(0).toUpperCase() + text.slice(1) + '.';
+  };
   let html = `<div class="tl-k">✦ Луна</div><img class="tl-img" src="${s.thumb || ''}" alt=""><div class="sh-name" style="text-align:center">${esc(name)}</div><div class="pt-date">${esc(date)}</div>`;
   try {
     const obs = pathObs(now), L = lunaDay(now, obs), d = LUNA_D[L.day - 1], a = A.MoonPhase(now);
@@ -4346,7 +4368,7 @@ async function adminMode(s, pre) {
     else if (m === 'path') f = fld('amName', 'Как обращаться', P.name) + fld('amBday', 'Дата рождения', P.bday, 'date') + fld('amBtime', 'Время рождения', P.btime, 'time') + tzSelect('amBtz', P.btz) + fld('amFrom', 'От кого', P.from);
     else if (m === 'love') f = fld('amName', 'Имя владельца', P.name);
     else f = fld('amTo', 'Кому (имя)', P.to) + fld('amFrom', 'От кого (имя)', P.from);
-    sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">Сейчас: ${MODE_NAMES[s.mode] || '—'}</div><div class="sh-name">${esc(s.name || '')}</div></div></div>
+    sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">Сейчас: ${MODE_NAMES[s.mode] || '—'}</div><div translate="no" class="sh-name">${esc(s.name || '')}</div></div></div>
       <div class="h2">Новый режим</div><div class="seg" id="amMode">${Object.entries(MODE_NAMES).map(([k, n]) => `<button class="${k === m ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>${f}
       <p class="sh-note">Ссылка-подарок и привязка к телефону получателя не меняются.</p>
       <div class="btns"><button class="btn" id="amCancel">Отмена</button><button class="btn main" id="amSave">Сохранить</button></div>`);

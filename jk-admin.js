@@ -276,7 +276,7 @@ export function initJadeKeyAdmin(ctx) {
       const target = targets.find(c => c.uid === targetUid);
       if (!target) return ctx.toast('Выбери подтверждённую почту получателя');
       const answer = prompt(`Передать ${group.catalog?.jk || s.id} клиенту ${target.email}? Все стороны и личный профиль перейдут новому владельцу. Старые ссылки будут отключены. Для подтверждения введи: ПЕРЕДАТЬ`);
-      if (answer !== 'ПЕРЕДАТЬ') return;
+      if (answer !== (window.JK_LANG === 'en' ? window.JK_T('ПЕРЕДАТЬ') : 'ПЕРЕДАТЬ')) return;
       const button = document.getElementById('cliTransfer'), status = document.getElementById('cliTransferStatus');
       button.disabled = true;
       status.textContent = 'Проверяю владельца и передаю камень…';
@@ -296,7 +296,7 @@ export function initJadeKeyAdmin(ctx) {
       if (!group.catalog) return ctx.toast('Сначала проверь исходную регистрацию: не найден каталоговый отпечаток. Сброс заблокирован.', 6500);
       const exact = group.catalog.jk || s.id;
       const answer = prompt(`Это сбросит активацию ${exact} и удалит личные данные. Исходный каталог останется. Для подтверждения введи: СБРОС`);
-      if (answer !== 'СБРОС') return;
+      if (answer !== (window.JK_LANG === 'en' ? window.JK_T('СБРОС') : 'СБРОС')) return;
       const button = document.getElementById('cliReset');
       button.disabled = true;
       const status = document.getElementById('cliResetStatus');
