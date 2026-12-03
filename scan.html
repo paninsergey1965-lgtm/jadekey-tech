@@ -1662,7 +1662,7 @@ async function loadStones() {
     const scanFields = ['mode','owner','of','created','thumb','g','G','hue','n','jk','buy','catalogId','shopState','shopPrice','price','hidden'];
     const list = await fsList(COL, isAdmin ? [] : scanFields);
     if (isAdmin) cleanPublicLabels(list).catch(() => {});
-    if (!isAdmin) list.forEach(stone => { stone.name = stone.mode ? 'Живой камень' : (stone.jk || 'Камень'); });
+    if (!isAdmin) list.forEach(stone => { stone.name = stone.mode ? window.JK_T('Живой камень') : (stone.jk || window.JK_T('Камень')); });
     await reconcilePW5(list);
     stones = list.map(prepStone).sort((a, b) => (b.created || 0) - (a.created || 0));
     await cleanOrphans();
@@ -2262,7 +2262,7 @@ function showLove(s) {
   if (days && days % 100 === 0) msg = `Сегодня ровно ${days} дней, как мы вместе. Пусть это будет только начало.`;
   msg = msg.replace(/\{days\}/g, days);
   const date = now.toLocaleDateString(({en:'en-GB',zh:'zh-CN'})[window.JK_LANG]||'ru-RU', { day: 'numeric', month: 'long' });
-  sheet(`<div class="lv-top"><span class="lv-heart">♥</span> JadeKey Love</div><div class="lv-to">${esc(L.to)},</div><div class="lv-msg">${esc(msg)}</div>${L.from ? `<div class="lv-from">— ${esc(L.from)}</div>` : ''}<div class="lv-meta"><span>${days ? 'День ' + days + ' вместе' : ''}</span><span>${date}</span></div><p class="sh-note">Новое послание появится завтра. Открыть его может только этот камень.</p><div class="btns"><button class="btn" id="lvSnd" style="flex:0 0 58px;padding-left:0;padding-right:0" title="Звук">${loveMuted() ? '🔇' : '🔊'}</button>${demoOk() ? '<button class="btn" id="lvNext">Демо: завтра ›</button>' : ''}<button class="btn main" id="again">Закрыть</button></div>`);
+  sheet(`<div class="lv-top"><span class="lv-heart">♥</span> JadeKey Love</div><div translate="no" class="lv-to">${esc(L.to)},</div><div class="lv-msg">${esc(msg)}</div>${L.from ? `<div translate="no" class="lv-from">— ${esc(L.from)}</div>` : ''}<div class="lv-meta"><span>${days ? 'День ' + days + ' вместе' : ''}</span><span>${date}</span></div><p class="sh-note">Новое послание появится завтра. Открыть его может только этот камень.</p><div class="btns"><button class="btn" id="lvSnd" style="flex:0 0 58px;padding-left:0;padding-right:0" title="Звук">${loveMuted() ? '🔇' : '🔊'}</button>${demoOk() ? '<button class="btn" id="lvNext">Демо: завтра ›</button>' : ''}<button class="btn main" id="again">Закрыть</button></div>`);
   $('sheet').classList.add('love');
   bindLoveButton();
   startLoveSound();
@@ -2381,13 +2381,13 @@ function renderLegacy() {
   const q = $('search').value.trim().toLowerCase();
   const list = legacy.filter(s => !q || (s.name || '').toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
   $('legacySub').textContent = `${legacy.length} записей · только просмотр · отдельно от нового каталога`;
-  $('legacyGrid').innerHTML = list.map(s => `<div class="legacy">${legacyCover(s)}<span><b>${esc(s.name || 'Камень без названия')}</b><small>${esc(s.id)}</small></span><button type="button" data-id="${esc(s.id)}">Открыть</button></div>`).join('') || '<p class="sub">Нет записей по этому запросу.</p>';
+  $('legacyGrid').innerHTML = list.map(s => `<div class="legacy">${legacyCover(s)}<span><b>${esc(s.name || window.JK_T('Камень без названия'))}</b><small>${esc(s.id)}</small></span><button type="button" data-id="${esc(s.id)}">Открыть</button></div>`).join('') || '<p class="sub">Нет записей по этому запросу.</p>';
   $('legacyGrid').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => showLegacyStone(legacy.find(s => s.id === b.dataset.id)));
 }
 function showLegacyStone(s) {
   if (!s) return;
   const date = s.createdAt ? new Date(s.createdAt).toLocaleDateString(window.JK_LANG || 'ru') : 'Дата неизвестна';
-  sheet(`<div class="sh-head">${legacyCover(s, true)}<div><div class="sh-state">Старый каталог · только просмотр</div><div translate="no" class="sh-name">${esc(s.name || 'Камень без названия')}</div><div class="sh-note">${esc(s.id)}</div></div></div><p class="sh-note">Добавлен: ${esc(date)} · снимков: ${Number(s.shotsCount) || 0}. Оригинальная запись сохранена без изменений.</p><div class="btns"><button class="btn main" id="again">Закрыть</button></div>`);
+  sheet(`<div class="sh-head">${legacyCover(s, true)}<div><div class="sh-state">Старый каталог · только просмотр</div><div translate="no" class="sh-name">${esc(s.name || window.JK_T('Камень без названия'))}</div><div class="sh-note">${esc(s.id)}</div></div></div><p class="sh-note">Добавлен: ${esc(date)} · снимков: ${Number(s.shotsCount) || 0}. Оригинальная запись сохранена без изменений.</p><div class="btns"><button class="btn main" id="again">Закрыть</button></div>`);
   $('again').onclick = hideSheet;
 }
 
@@ -4031,7 +4031,7 @@ function liveCollect() {
 function liveForm() {
   const m = LV.mode, P = LV.p;
   if (LV.ownerProfile && LV.recognized) {
-    $('lvForm').innerHTML = '<p class="sub">' + esc(P.name) + ' · ' + esc(LIVE_MODES[m]) + '</p>';
+    $('lvForm').innerHTML = '<p class="sub"><span translate="no">' + esc(P.name) + '</span> · ' + esc(window.JK_T(LIVE_MODES[m])) + '</p>';
     return;
   }
   let f = '';
@@ -4146,7 +4146,7 @@ function shareButtons(link, text) {
 }
 function giftText(mode, name) { return mode === 'fc' ? `${name}, тебе подарили камень с печеньем предсказаний. Открой ссылку и наведи телефон на камень.` : mode === 'path' ? `${name}, это твой камень пути. Открой ссылку и наведи телефон на камень.` : mode === 'tal' ? `${name}, это твой талисман. Открой ссылку и наведи телефон на камень.` : `${name}, тебе подарили живой камень. Открой ссылку и наведи телефон на камень.`; }
 function liveDone() {
-  $('lvDone').innerHTML = `<div class="shot"><img src="${LV.a.thumb}" alt=""><div><b>${esc(LV.toName)}</b><span>${LIVE_MODES[LV.mode]}${LV.b && !LV.hidden ? ' · две стороны' : ''}</span></div></div><p class="sub" style="margin-top:14px">Камень оживлён и теперь твой. Каждый день открывай «Сканер» и наводи телефон на камень.</p><div class="btns"><button class="btn main" id="lvHome">${LV.recognized ? 'К моим камням' : 'Готово'}</button></div>`;
+  $('lvDone').innerHTML = `<div class="shot"><img src="${LV.a.thumb}" alt=""><div><b translate="no">${esc(LV.toName)}</b><span>${LIVE_MODES[LV.mode]}${LV.b && !LV.hidden ? ' · две стороны' : ''}</span></div></div><p class="sub" style="margin-top:14px">Камень оживлён и теперь твой. Каждый день открывай «Сканер» и наводи телефон на камень.</p><div class="btns"><button class="btn main" id="lvHome">${LV.recognized ? 'К моим камням' : 'Готово'}</button></div>`;
   $('lvHome').onclick = liveHome;
 }
 async function liveHome() {
@@ -4165,7 +4165,7 @@ async function liveHome() {
     const p = await readPriv(s.id).catch(() => null);
     privateNames.set(s.id, p?.profile?.name || p?.profile?.to || '');
   }));
-  const row = (s, k) => `<button class="mine" data-id="${s.id}" data-k="${k}"><img src="${s.thumb || ''}" alt=""><span><b>${esc(privateNames.get(s.id) || s.name || 'Камень')}</b><small>${k === 'own' ? 'Ты оживил' : 'Подарен тебе'}</small></span><span class="tag t-${s.mode}">${LIVE_MODES[s.mode] || ''}</span></button>`;
+  const row = (s, k) => `<button class="mine" data-id="${s.id}" data-k="${k}"><img src="${s.thumb || ''}" alt=""><span><b translate="no">${esc(privateNames.get(s.id) || s.name || window.JK_T('Камень'))}</b><small>${k === 'own' ? 'Ты оживил' : 'Подарен тебе'}</small></span><span class="tag t-${s.mode}">${LIVE_MODES[s.mode] || ''}</span></button>`;
   $('lvMine').innerHTML = own.length + recv.length ? own.map(s => row(s, 'own')).join('') + recv.map(s => row(s, 'got')).join('') : '<p class="sub">Здесь появятся камни, которые ты оживишь.</p>';
   $('lvMine').querySelectorAll('.mine').forEach(b => b.onclick = () => mineSheet(stones.find(s => s.id === b.dataset.id), b.dataset.k));
   accountRecovery.display().catch(() => {});
@@ -4177,7 +4177,7 @@ async function mineSheet(s, kind) {
   const sides = stones.filter(x => x.of === s.id).length + 1, link = giftLink(s.id, p.claim);
   const privateName = p.profile?.name || p.profile?.to || s.name || '';
   const sb = shareButtons(link, giftText(s.mode, privateName));
-  sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">${MODE_NAMES[s.mode] || ''}</div><div class="sh-name">${esc(privateName)}</div><div class="sh-note" style="margin:0;font-size:13px">${p.recipient ? (p.recipient === p.owner ? 'Открыт на этом телефоне' : 'Получатель открыл подарок') : 'Ссылку ещё не открывали'} · ${sides >= 2 ? 'две стороны' : 'одна сторона'}</div></div></div>
+  sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">${MODE_NAMES[s.mode] || ''}</div><div translate="no" class="sh-name">${esc(privateName)}</div><div class="sh-note" style="margin:0;font-size:13px">${p.recipient ? (p.recipient === p.owner ? 'Открыт на этом телефоне' : 'Получатель открыл подарок') : 'Ссылку ещё не открывали'} · ${sides >= 2 ? 'две стороны' : 'одна сторона'}</div></div></div>
     <div id="giftBox" style="display:none"><div class="h2">Ссылка для получателя</div>${sb.html}</div>
     <div class="rows"><button class="row" id="mOpen"><span><b>Открыть камень</b><small>Посмотреть, что видит получатель</small></span></button>${inApp ? '' : '<button class="row" id="mUp"><span><b>Открыть другой режим</b><small>Луна, Талисман, Путь — доплата разницы</small></span></button>'}<button class="row" id="mGift"><span><b>Подарить по ссылке</b><small>Только если камень уже у человека, а оживил его ты</small></span></button><button class="row" id="mNew"><span><b>Новая ссылка</b><small>Старая перестанет работать, камень привяжется к новому телефону</small></span></button></div>
     <div class="btns"><button class="btn danger" id="mDel">Удалить камень</button><button class="btn main" id="again">Закрыть</button></div>`);
