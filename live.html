@@ -391,7 +391,6 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
       <h1>Живой камень</h1>
       <div class="sub">Купил камень JadeKey? Наведи на него телефон, выбери режим и имя — и камень будет каждый день открывать послание. Оживить можно только камни из магазина JadeKey.</div>
       <button class="btn main" id="lvStart">Оживить камень</button>
-      <button class="btn" id="lvPaste" style="display:none;margin-top:10px">🎁 У меня есть ссылка-подарок</button>
       <button class="btn" id="lvInstall" style="display:none;margin-top:10px">📲 Установить на телефон</button>
       <div class="h2">Мои камни</div>
       <div id="lvMine"></div>
@@ -2476,8 +2475,6 @@ function myIds() {
   if (u) stones.forEach(s => { if (s.owner === u && !s.of) a.add(s.id); });
   return a;
 }
-const SITE_URL = location.protocol === 'https:' ? location.origin + location.pathname : 'https://jadekey.tech/scan.html';   // the app runs from capacitor://
-const giftLink = (id, claim) => `${SITE_URL}?g=${id}.${claim}`;
 
 // ---------- sounds (synthesised, no files) ----------
 const mf = m => 440 * Math.pow(2, (m - 69) / 12);
@@ -3593,7 +3590,7 @@ async function liveSave() {
     const claim = rnd(14);
     await fsReq('POST', `${COLV}?documentId=${id}`, tok, { owner: uid, recipient: '', claim, claimTry: '', share: false, profile: JSON.stringify(prof), created: Date.now() });
     remember(id, 'own');
-    Object.assign(LV, { link: giftLink(id, claim), id, toName: pubName });
+    Object.assign(LV, { id, toName: pubName });
     await loadStones();
     LV.step = 3; LV.busy = false; liveRender(); liveDone();
   } catch (e) {
@@ -3601,23 +3598,6 @@ async function liveSave() {
     toast('Не получилось оживить: ' + e.message, 6000);
   } finally { veil(); LV.busy = false; lvNav(); }
 }
-function shareButtons(link, text) {
-  // one clear action: the phone's own share sheet (Telegram, WhatsApp, Messages…); fallback list only if there is none
-  text = window.JK_T(text);
-  const u = encodeURIComponent(link), tx = encodeURIComponent(text);
-  return { html: `<div class="btns"><button class="btn main" id="shGo">Отправить ссылку</button></div><div id="shAlt" style="display:none"><div class="lvlink">${esc(link)}</div><div class="btns"><button class="btn" id="shTg">Telegram</button><button class="btn" id="shWa">WhatsApp</button><button class="btn" id="shCopy">Скопировать</button></div></div>`,
-    bind: () => {
-      const alt = () => { $('shAlt').style.display = ''; };
-      $('shGo').onclick = async () => {
-        if (navigator.share) { try { await navigator.share({ title: 'JadeKey', text, url: link }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
-        alt();
-      };
-      $('shTg').onclick = () => openLink(`https://t.me/share/url?url=${u}&text=${tx}`);
-      $('shWa').onclick = () => openLink(`https://wa.me/?text=${tx}%20${u}`);
-      $('shCopy').onclick = async () => { try { await navigator.clipboard.writeText(link); toast('Ссылка скопирована'); } catch (e) { toast('Не удалось скопировать'); } };
-    } };
-}
-function giftText(mode, name) { return mode === 'fc' ? `${name}, тебе подарили камень с печеньем предсказаний. Открой ссылку и наведи телефон на камень.` : mode === 'path' ? `${name}, это твой камень пути. Открой ссылку и наведи телефон на камень.` : mode === 'tal' ? `${name}, это твой талисман. Открой ссылку и наведи телефон на камень.` : `${name}, тебе подарили живой камень. Открой ссылку и наведи телефон на камень.`; }
 function liveDone() {
   $('lvDone').innerHTML = `<div class="shot"><img src="${LV.a.thumb}" alt=""><div><b translate="no">${esc(LV.toName)}</b><span>${LIVE_MODES[LV.mode]}${LV.b && !LV.hidden ? ' · две стороны' : ''}</span></div></div><p class="sub" style="margin-top:14px">Камень оживлён и теперь твой. Каждый день открывай «Сканер» и наводи телефон на камень.</p><div class="btns"><button class="btn main" id="lvHome">Готово</button>${inApp ? '<button class="btn" id="lvLinkEmail">Сохранить камень по почте</button>' : ''}</div>`;
   $('lvHome').onclick = liveHome;
@@ -3666,11 +3646,6 @@ async function deleteLive(s, tok) {
   await del(`${COLP}/${s.id}`); await del(`${COL}/${s.id}`); patchCache.delete(s.id);
 }
 
-$('lvPaste').onclick = () => {
-  const v = prompt('Вставь ссылку-подарок');
-  const m = v && /[?&]g=([\w-]+)\.([a-z0-9]+)/.exec(v);
-  if (m) openGift(m[1], m[2]); else if (v) toast('Это не ссылка-подарок');
-};
 function startLiveWizard(activationUid = null) {
   Object.assign(LV, { activationUid, step: 0, a: null, b: null, src: null, srcBack: null, hidden: false, mode: 'path', p: {}, busy: false, lock: false });
   $('lvHomeBox').style.display = 'none'; $('lvWiz').style.display = '';
@@ -4695,7 +4670,6 @@ loadStones().then(async () => { adminDeepLink(); dayPill(); await accountRecover
 window.__coi.then(() => { loadModel(); liveInit(); });
 if (new URLSearchParams(location.search).has('test')) window.JKL = { memView, dayPill, showMem, showNY, showTal, showLuna, liveExtras, drawSide2, setAddMode, showPath, showTeaser, showFortune, showLove, LV, liveRender, liveDone };
 function liveInit() {
-  if (inApp) $('lvPaste').style.display = '';
   // universal links: a gift link tapped in Telegram/WhatsApp opens the app directly
   const AppP = window.Capacitor && Capacitor.Plugins && Capacitor.Plugins.App;
   const onUrl = u => { const m = u && /[?&]g=([\w-]+)\.([a-z0-9]+)/.exec(u); if (m) openGift(m[1], m[2]); };
