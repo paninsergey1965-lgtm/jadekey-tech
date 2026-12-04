@@ -1550,6 +1550,12 @@ function updateBuyerPreviewUI() {
   if (!buyerPreviewActive()) $('pvForm').style.display = 'none';
 }
 function setAdmin(on) {
+  if (isAdmin !== !!on) {
+    ++catalogRequest;
+    stones = [];
+    lastLoad = 0;
+    pendingCatalog = null;
+  }
   isAdmin = !!on;
   document.body.classList.toggle('admin-view',isAdmin);
   $('nColl').style.display = isAdmin ? '' : 'none';
@@ -1597,6 +1603,8 @@ function activationMode(stone, side) {
 }
 function prepStone(s) { s.gv = s.g ? b64F32(s.g) : null; try { s.love = s.love ? JSON.parse(s.love) : null; } catch (e) { s.love = null; } s.contacts = (() => { try { return JSON.parse(s.contacts || '{}'); } catch (e) { return {}; } })(); return s; }
 let lastLoad = 0;
+let catalogRequest = 0;
+let pendingCatalog = null;
 // admin: remove side records whose main stone no longer exists (they would block re-activation)
 let orphanBusy = false;
 async function cleanOrphans() {
@@ -1656,22 +1664,32 @@ async function cleanPublicLabels(list) {
     }
   } finally { cleaningLabels = false; }
 }
-async function loadStones() {
+function loadStones() {
+  const request = ++catalogRequest;
+  pendingCatalog = fetchStones(request).finally(() => {
+    if (request === catalogRequest) pendingCatalog = null;
+  });
+  return pendingCatalog;
+}
+async function fetchStones(request) {
   lastLoad = Date.now();
   try {
     const scanFields = ['mode','owner','of','created','thumb','g','G','hue','n','jk','buy','catalogId','shopState','shopPrice','price','hidden'];
     const list = await fsList(COL, isAdmin ? [] : scanFields);
+    if (request !== catalogRequest) return;
     if (isAdmin) cleanPublicLabels(list).catch(() => {});
     if (!isAdmin) list.forEach(stone => { stone.name = stone.mode ? window.JK_T('Живой камень') : (stone.jk || window.JK_T('Камень')); });
     await reconcilePW5(list);
+    if (request !== catalogRequest) return;
     stones = list.map(prepStone).sort((a, b) => (b.created || 0) - (a.created || 0));
     await cleanOrphans();
+    if (request !== catalogRequest) return;
     // a catalog stone whose features were taken over by a living stone is hidden from search
     const liveG = new Set(stones.filter(s => s.mode && s.g).map(s => s.g));
     stones.forEach(s => { s.consumed = !s.mode && !s.of && !!s.g && liveG.has(s.g); });
     const gone = new Set(stones.filter(s => s.consumed).map(s => s.id));
     stones.forEach(s => { if (!s.mode && s.of && (gone.has(s.of) || liveG.has(s.g))) s.consumed = true; });
-  } catch (e) { stones = []; toast('Коллекция не загрузилась: ' + e.message, 4500); }
+  } catch (e) { if (request !== catalogRequest) return; lastLoad = 0; toast('Коллекция не загрузилась: ' + e.message, 4500); }
   renderColl();
 }
 async function loadLegacyStones() {
@@ -2436,7 +2454,10 @@ async function openCatalog() {
   updateSoldBtn();
   tab('coll');
   renderColl();
-  if (Date.now() - lastLoad > 15000) loadStones();
+  if (!stones.length && (pendingCatalog || !lastLoad)) {
+    $('collSub').textContent = window.JK_LANG === 'en' ? 'Loading the collection…' : 'Загружаю коллекцию…';
+  }
+  if (!pendingCatalog && Date.now() - lastLoad > 15000) loadStones();
   loadLegacyStones();
 }
 
@@ -5094,15 +5115,15 @@ $('roleAdmin').onclick = async () => {
   document.documentElement.style.webkitTouchCallout = 'none';
   document.querySelectorAll('input,textarea').forEach(x => { x.style.webkitUserSelect = 'text'; });
 })();
-try {
-  if (localStorage.getItem('jk2_rt')) {
+const initialCatalogRole = (async () => {
+  try {
+    if (!localStorage.getItem('jk2_rt')) return;
     const showAdminAfterAuth = localStorage.getItem('jk2_buyer_preview') !== '1';
     setAdmin(false);
-    authToken().then(token => {
-      if (token && showAdminAfterAuth) setAdmin(true);
-    }).catch(() => { setAdmin(false); });
-  }
-} catch (e) {}
+    const token = await authToken();
+    if (token && showAdminAfterAuth) setAdmin(true);
+  } catch (e) { setAdmin(false); }
+})();
 try { if (localStorage.getItem('jk2_exp') && !window.Capacitor) setExpert(true); } catch (e) {}
 document.getElementById('btnExp').onclick = () => expertPanel();
 if (new URLSearchParams(location.search).has('love')) {
@@ -5284,7 +5305,7 @@ const customerSupport = initJadeKeySupport({
 });
 $('clientsBtn').onclick = () => customerAdmin.open();
 $('supportInboxBtn').onclick = () => customerSupport.openInbox();
-loadStones().then(async () => { adminDeepLink(); dayPill(); await accountRecovery.handleEmailReturn(); });
+initialCatalogRole.then(() => pendingCatalog || loadStones()).then(async () => { adminDeepLink(); dayPill(); await accountRecovery.handleEmailReturn(); });
 window.__coi.then(() => { loadModel(); liveInit(); });
 if (new URLSearchParams(location.search).has('test')) window.JKL = { memView, dayPill, showMem, showNY, showTal, showLuna, liveExtras, drawSide2, setAddMode, showPath, showTeaser, showFortune, showLove, LV, liveRender, liveDone, showFound };
 function liveInit() {
