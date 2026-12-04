@@ -1,0 +1,28 @@
+name: Check scanner owner views
+on:
+  pull_request:
+    paths:
+      - scan.html
+      - jk-accounts.js
+      - test/owner-views.py
+      - .github/workflows/owner-views.yml
+permissions:
+  contents: read
+jobs:
+  owner-views:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scan.html
+            /jk-*.js
+            /zodiac.*
+            /vendor/transformers.min.js
+            /shop/prices.js
+            /test/owner-views.py
+      - run: python -m pip install playwright==1.56.0
+      - run: python -m playwright install --with-deps webkit
+      - run: python test/owner-views.py
