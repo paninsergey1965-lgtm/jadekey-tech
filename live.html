@@ -3283,8 +3283,19 @@ function dayPill() {
 }
 setInterval(dayPill, 60000);
 const loveCalendarRoot = 'https://raw.githubusercontent.com/paninsergey1965-lgtm/jadekey-tech/main/love-days/';
-const firstLoveCard = {date:loveLocalDate(new Date()),text:'Есть маленькая тайна. Ты мне нравишься. Теперь маленькой тайной меньше.',en:'Small secret: I like you. One less secret now.'};
-let savedLoveCards = [firstLoveCard];
+let savedLoveCards = [];
+function stoneLoveCard(cards, stoneId, date) {
+  if (!cards.length) return null;
+  let state = strHash(stoneId);
+  const order = cards.slice();
+  for (let i = order.length - 1; i > 0; i--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = Math.floor(state / 4294967296 * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  const day = Math.floor(Date.parse(date + 'T00:00:00Z') / 86400000);
+  return order[((day % order.length) + order.length) % order.length];
+}
 function loveLocalDate(d) {
   return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
 }
@@ -3293,17 +3304,20 @@ async function openLoveCalendar(s, P, chosenDate) {
   let followToday = !chosenDate;
   let active;
   let soundedDate;
+  let loading = true;
   function render() {
     const cards = savedLoveCards;
     const next = cards.findIndex(c => c.date > selected);
     const index = next < 0 ? cards.length-1 : Math.max(0,next-1);
-    const card = cards[index];
-    const label = new Date(card.date+'T12:00:00').toLocaleDateString(window.JK_LANG,{day:'numeric',month:'long',year:'numeric'});
+    const card = stoneLoveCard(cards, s.id, selected);
+    const letter = card ? (window.JK_LANG === 'en' ? card.en : card.text) : null;
+    const unavailable = window.JK_LANG === 'en' ? 'The daily message is unavailable.' : 'Дневное послание пока недоступно.';
+    const label = new Date(selected+'T12:00:00').toLocaleDateString(window.JK_LANG,{day:'numeric',month:'long',year:'numeric'});
     const nav = isAdmin ? '<div class="btns"><button class="btn" id="lovePrev">Назад</button><button class="btn" id="loveToday">Сегодня</button><button class="btn" id="loveNext">' + (window.JK_LANG === 'en' ? 'Next' : 'Дальше') + '</button></div>' : '';
     const photo = s.thumb || stones.find(stone => stone.id === s.id)?.thumb;
     const portrait = `<img class="love-portrait" src="${photo ? esc(photo) : './img/stone-pink.jpg'}" alt="${photo ? 'Твой камень' : 'Камень из коллекции JADEKEY'}">`;
     const owner = P.name ? `<div translate="no" class="love-owner">${esc(P.name)}</div>` : '';
-    sheet(`<div id="loveDaily"><div class="love-frame"><div class="love-kicker">✦ Любовь</div>${portrait}${owner}<time class="love-date" datetime="${card.date}">${esc(label)}</time><div class="love-letter"><p>${esc(window.JK_LANG === 'en' ? (card.en || window.JK_T('Дневное послание пока недоступно.')) : card.text)}</p></div></div>${nav}<div class="btns">${sndBtn()}<button class="btn main" id="again">Закрыть</button></div></div>`);
+    sheet(`<div id="loveDaily"><div class="love-frame"><div class="love-kicker">✦ Любовь</div>${portrait}${owner}<time class="love-date" datetime="${selected}">${esc(label)}</time><div class="love-letter"><p>${esc(letter || (loading ? '…' : unavailable))}</p></div></div>${nav}<div class="btns">${sndBtn()}<button class="btn main" id="again">Закрыть</button></div></div>`);
     active=$('loveDaily'); $('sheet').classList.add('love');
     bindLoveButton();
     if (soundedDate !== selected) {
@@ -3312,8 +3326,8 @@ async function openLoveCalendar(s, P, chosenDate) {
     }
     $('again').onclick=hideSheet;
     if (isAdmin) {
-      $('lovePrev').disabled=index===0;
-      $('loveNext').disabled=index===cards.length-1;
+      $('lovePrev').disabled=index<=0;
+      $('loveNext').disabled=index>=cards.length-1;
       $('lovePrev').onclick=()=>{followToday=false;selected=cards[index-1].date;render();};
       $('loveNext').onclick=()=>{followToday=false;selected=cards[index+1].date;render();};
       $('loveToday').onclick=()=>{followToday=true;selected=loveLocalDate(new Date());render();};
@@ -3339,13 +3353,14 @@ async function openLoveCalendar(s, P, chosenDate) {
             }
             if (!rows.some(card => typeof card.en === 'string' && card.en.trim())) continue;
           }
-          if(savedLoveCards[0]===firstLoveCard || rows.at(-1).date>=savedLoveCards.at(-1).date) savedLoveCards=rows;
+          if(!savedLoveCards.length || rows.at(-1).date>=savedLoveCards.at(-1).date) savedLoveCards=rows;
           if(rows.at(-1).date>loveLocalDate(new Date()) && (window.JK_LANG !== 'en' || rows.find(c => c.date === selected)?.en)) break;
         }
       }
      } catch {}
     }
     if (!$('sheet').classList.contains('on') || $('loveDaily')!==active) return;
+    loading=false;
     if(followToday) selected=loveLocalDate(new Date());
     render();
     const midnight=new Date();midnight.setHours(24,0,1,0);
