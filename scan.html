@@ -4189,22 +4189,14 @@ async function mineSheet(s, kind) {
   if (!s) return;
   veil('Открываю…'); const p = await readPriv(s.id).catch(() => null); veil();
   if (kind === 'got' || !p || p.owner !== myUid()) { showFound({ stone: s }); return; }
-  const sides = stones.filter(x => x.of === s.id).length + 1, link = giftLink(s.id, p.claim);
+  const sides = stones.filter(x => x.of === s.id).length + 1;
   const privateName = p.profile?.name || p.profile?.to || s.name || '';
-  const sb = shareButtons(link, giftText(s.mode, privateName));
-  sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">${MODE_NAMES[s.mode] || ''}</div><div translate="no" class="sh-name">${esc(privateName)}</div><div class="sh-note" style="margin:0;font-size:13px">${p.recipient ? (p.recipient === p.owner ? 'Открыт на этом телефоне' : 'Получатель открыл подарок') : 'Ссылку ещё не открывали'} · ${sides >= 2 ? 'две стороны' : 'одна сторона'}</div></div></div>
-    <div id="giftBox" style="display:none"><div class="h2">Ссылка для получателя</div>${sb.html}</div>
-    <div class="rows"><button class="row" id="mOpen"><span><b>Открыть камень</b><small>Посмотреть, что видит получатель</small></span></button>${inApp ? '' : '<button class="row" id="mUp"><span><b>Открыть другой режим</b><small>Луна, Талисман, Путь — доплата разницы</small></span></button>'}<button class="row" id="mGift"><span><b>Подарить по ссылке</b><small>Только если камень уже у человека, а оживил его ты</small></span></button><button class="row" id="mNew"><span><b>Новая ссылка</b><small>Старая перестанет работать, камень привяжется к новому телефону</small></span></button></div>
+  sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">${MODE_NAMES[s.mode] || ''}</div><div translate="no" class="sh-name">${esc(privateName)}</div><div class="sh-note" style="margin:0;font-size:13px">${sides >= 2 ? 'две стороны' : 'одна сторона'}</div></div></div>
+    <div class="rows"><button class="row" id="mOpen"><span><b>Открыть камень</b></span></button>${inApp ? '' : '<button class="row" id="mUp"><span><b>Открыть другой режим</b><small>Луна, Талисман, Путь — доплата разницы</small></span></button>'}</div>
     <div class="btns"><button class="btn danger" id="mDel">Удалить камень</button><button class="btn main" id="again">Закрыть</button></div>`);
-  sb.bind();
   $('again').onclick = hideSheet;
-  $('mGift').onclick = () => { $('giftBox').style.display = ''; $('mGift').style.display = 'none'; };
   $('mOpen').onclick = () => showLive(s);
   if ($('mUp')) $('mUp').onclick = () => { location.href = `/shop/upgrade.html?s=${encodeURIComponent(s.id)}&m=${encodeURIComponent(s.mode || '')}`; };
-  $('mNew').onclick = async () => {
-    if (!confirm('Сделать новую ссылку? Старая перестанет работать, а камень отвяжется от телефона получателя.')) return;
-    try { await fsReq('PATCH', `${COLV}/${s.id}`, await anonToken(), { recipient: '', claim: rnd(14), claimTry: '' }, ['recipient', 'claim', 'claimTry']); toast('Новая ссылка готова'); mineSheet(s, kind); } catch (e) { toast('Не получилось: ' + e.message); }
-  };
   $('mDel').onclick = async () => {
     if (!confirm(`Удалить камень «${s.name || ''}»? Послания перестанут открываться.`)) return;
     veil('Удаляю…');
