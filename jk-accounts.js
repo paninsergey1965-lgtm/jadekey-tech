@@ -271,15 +271,13 @@ export function initJadeKeyAccounts(ctx) {
       ${email && pendingChangeEmail && !user?.emailVerified
         ? `<p class="sub">Ожидается подтверждение нового адреса <b>${ctx.esc(pendingChangeEmail)}</b>. Открой письмо на этой почте и затем нажми «Проверить подтверждение».</p>` : ''}
       <div id="jkEmailForms"></div>
-      ${accountUnknown ? '' : `<button class="btn" id="jkEmailLogin" style="margin-top:8px">${activationPending ? 'Уже есть аккаунт? Войти' : 'Войти на другом устройстве'}</button>
-      <button class="btn" id="jkEmailReset" style="margin-top:8px">Забыли пароль?</button>`}
+      <button class="btn" id="jkEmailLogin" style="margin-top:8px">${activationPending ? 'Уже есть аккаунт? Войти' : 'Войти на другом устройстве'}</button>
+      <button class="btn" id="jkEmailReset" style="margin-top:8px">Забыли пароль?</button>
       ${offline && !accountUnknown ? '<p class="sub">Не удалось синхронизировать профиль с сервером. Повтори попытку позже.</p>' : ''}`;
     root.querySelector('#jkEmailRetry')?.addEventListener('click', () => display());
     root.querySelector('#jkEmailRegister')?.addEventListener('click', () => showForm('register'));
-    if (!accountUnknown) {
-      root.querySelector('#jkEmailLogin').onclick = () => showForm('login');
-      root.querySelector('#jkEmailReset').onclick = () => showForm('reset');
-    }
+    root.querySelector('#jkEmailLogin').onclick = () => showForm('login');
+    root.querySelector('#jkEmailReset').onclick = () => showForm('reset');
     root.querySelector('#jkEmailChange')?.addEventListener('click', () => showForm('change'));
     root.querySelector('#jkEmailVerify')?.addEventListener('click', () => checkVerification());
     root.querySelector('#jkEmailResend')?.addEventListener('click', () => sendVerification());
@@ -291,7 +289,7 @@ export function initJadeKeyAccounts(ctx) {
     }
     if (!accountUnknown && (formMode === 'profile' || (formMode === 'register' && !profile))) renderProfile(root, profile, formMode === 'register');
     else if (!accountUnknown && formMode === 'change') renderEmailChangeForm(root);
-    else if (!accountUnknown && formMode) renderForm(root);
+    else if (formMode && (!accountUnknown || ['login', 'reset'].includes(formMode))) renderForm(root);
   }
 
   function showForm(mode) {
