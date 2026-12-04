@@ -3785,9 +3785,14 @@ const loveCalendarRoot = 'https://raw.githubusercontent.com/paninsergey1965-lgtm
 const lovePrimaryRoot = location.protocol === 'capacitor:' ? 'https://jadekey.tech/love-days/' : './love-days/';
 let savedLoveCards = [];
 function stoneLoveCard(cards, stoneId, date) {
-  if (!cards.length) return null;
+  // Preserve the original bilingual deck. Later years include additions
+  // dated through the preceding December, so appends cannot reshuffle today.
+  const previousDecember = (Number(date.slice(0, 4)) - 1) + '-12-31';
+  const originalDeckEnd = '2027-12-02';
+  const cutoff = previousDecember > originalDeckEnd ? previousDecember : originalDeckEnd;
+  const order = cards.filter(card => card.date <= cutoff);
+  if (!order.length) return null;
   let state = strHash(stoneId);
-  const order = cards.slice();
   for (let i = order.length - 1; i > 0; i--) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
     const j = Math.floor(state / 4294967296 * (i + 1));
