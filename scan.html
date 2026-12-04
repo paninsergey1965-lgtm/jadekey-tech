@@ -2920,13 +2920,15 @@ async function anonToken(create = true) {
   if (rt) {
     const r = await fetch(`https://securetoken.googleapis.com/v1/token?key=${FS.key}`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'grant_type=refresh_token&refresh_token=' + encodeURIComponent(rt) });
     const j = await r.json().catch(() => ({}));
-    if (r.ok && j.id_token) {
-      ANON.id = j.id_token; ANON.exp = Date.now() + (Number(j.expires_in || 3600) - 120) * 1000; ANON.uid = j.user_id;
-      ls.set('jk2_anon_rt', j.refresh_token); ls.set('jk2_anon_uid', j.user_id);
-      return ANON.id;
+    if (!r.ok || !j.id_token || !j.refresh_token || !j.user_id) {
+      throw new Error('Не удалось восстановить вход. Повтори попытку или войди по прежней почте.');
     }
+    ANON.id = j.id_token; ANON.exp = Date.now() + (Number(j.expires_in || 3600) - 120) * 1000; ANON.uid = j.user_id;
+    ls.set('jk2_anon_rt', j.refresh_token); ls.set('jk2_anon_uid', j.user_id);
+    return ANON.id;
   }
   if (!create) return null;
+  if (ls.get('jk2_anon_uid')) throw new Error('Для восстановления камней войди по прежней почте.');
   const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=${FS.key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ returnSecureToken: true }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.idToken) throw new Error('телефон не зарегистрировался (' + ((j.error && j.error.message) || r.status) + ')');
