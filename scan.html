@@ -481,6 +481,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
   Object.assign(D, {
     'Покупатель': ['Buyer', '买家'], 'Найти камень': ['Find stone', '查找石头'],
     'Проверяю аккаунт…': ['Checking account…', '正在核对账户…'],
+    'Послание на сегодня': ["Today's message", "今日寄语"],
     'Загружаю мои камни…': ['Loading your stones…', '正在加载你的石头…'],
     'Не удалось загрузить мои камни.': ['Your stones could not be loaded.', '无法加载你的石头。'],
     'В этом аккаунте пока нет камней.': ['There are no stones in this account yet.', '此账户中暂无石头。']
@@ -1650,7 +1651,7 @@ async function cleanPublicLabels(list) {
 function loadStones() {
   const request = ++catalogRequest;
   pendingCatalog = fetchStones(request).finally(() => {
-    if (request === catalogRequest) pendingCatalog = null;
+    if (request === catalogRequest) { pendingCatalog = null; dayPill(); }
   });
   return pendingCatalog;
 }
@@ -3780,16 +3781,30 @@ function liveExtras(s, view) {
     sh.insertAdjacentHTML('beforeend', `<a class="mup" href="${u}">Открыть ещё режимы — ${more}</a>`);
   }
 }
-// one scan opens the stone's day: until local midnight it can be reopened without the camera
-function dayOpen() { try { const d = JSON.parse(ls.get('jk2_day') || 'null'); return d && d.until > Date.now() ? d : null; } catch (e) { return null; } }
+// Keep the daily shortcut available for stones owned by the current account.
+function scannerDayStone() {
+  let day;
+  try { day = JSON.parse(ls.get('jk2_day')); } catch (_) {}
+  const uid = myUid();
+  const owned = stone => uid && stone.mode && !stone.of && stone.owner === uid;
+  const previous = day && stones.find(stone => stone.id === day.id && stone.mode);
+  if (previous && (owned(previous) || (day.until > Date.now() && (!day.uid || day.uid === uid)))) return previous;
+  return stones.find(owned);
+}
 function dayPill() {
-  const b = $('dayPill'); if (!b) return;
-  const d = dayOpen(), s = d && stones.find(x => x.id === d.id && x.mode);
-  b.hidden = !s; if (!s) return;
-  b.textContent = `${s.mode === 'mem' ? '🕯' : '✦'} ${s.name || 'Мой камень'} · сегодня`;
-  b.onclick = () => showLive(s);
+  const button = $('dayPill');
+  const stone = scannerDayStone();
+  button.hidden = !stone;
+  if (!stone) return;
+  button.textContent = window.JK_T('Послание на сегодня');
+  button.onclick = () => {
+    const current = scannerDayStone();
+    if (current) showLive(current);
+    else dayPill();
+  };
 }
 setInterval(dayPill, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) dayPill(); });
 const loveCalendarRoot = 'https://raw.githubusercontent.com/paninsergey1965-lgtm/jadekey-tech/main/love-days/';
 const lovePrimaryRoot = location.protocol === 'capacitor:' ? 'https://jadekey.tech/love-days/' : './love-days/';
 let savedLoveCards = [];
@@ -3883,7 +3898,9 @@ async function showLive(s, scanned) {
   let p = null; try { p = await readPriv(s.id); } catch (e) {}
   veil();
   if (!p) { showTeaser(); return; }
-  if (scanned) { const m = new Date(); m.setHours(24, 0, 0, 0); ls.set('jk2_day', JSON.stringify({ id: s.id, until: m.getTime() })); dayPill(); }
+  if (scanned) { const m = new Date(); m.setHours(24, 0, 0, 0); ls.set('jk2_day', JSON.stringify({ id: s.id, uid: myUid(), until: m.getTime() })); }
+  else if (myUid() && s.owner === myUid()) ls.set('jk2_day', JSON.stringify({ id: s.id, uid: myUid() }));
+  dayPill();
   if (myUid() && p.recipient === myUid()) remember(s.id, 'got');
   const P = p.profile || {};
   talShift = habShift = fcShift = pathShift = lunaShift = 0;
@@ -5062,7 +5079,7 @@ function showMem(s, P) {
 function tab(name) {
   hideSheet();
   if (name !== 'scan' && name !== 'add') stopCam();
-  if (name === 'scan') { try { stopCam(); } catch (e) {} }
+  if (name === 'scan') { dayPill(); try { stopCam(); } catch (e) {} }
   for (const [n, v, b] of [['scan', 'vScan', 'nScan'], ['coll', 'vColl', 'nColl'], ['add', 'vAdd', 'nAdd'], ['live', 'vLive', 'nLive']]) {
     $(v).classList.toggle('on', n === name); $(b).classList.toggle('on', n === name);
   }
