@@ -324,7 +324,18 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 .day-pill{display:block;margin:0 auto 18px;border:1px solid #ffffff2e;background:#0009;color:#e8efe9;border-radius:20px;padding:7px 14px;font:13px/1.2 inherit;letter-spacing:.02em}
 .day-pill[hidden]{display:none}
 
-
+/* Full film in the scanner, without cropping the vertical menu. */
+#jardin{position:fixed;inset:0;margin:0;padding:0;border:0;max-width:none;max-height:none;width:100%;height:100%;background:#100d09;color:#fff;overflow:hidden}
+#jardin:not([open]){display:none}
+#jardin::backdrop{background:#100d09}
+#jardin video{display:block;width:100%;height:100%;object-fit:contain}
+#jardin button{position:absolute;min-height:44px;min-width:44px;border-radius:25px;background:#16130ed9;color:white;font-size:15px;padding:0 16px}
+#jardinClose,#jardinSound{top:calc(12px + env(safe-area-inset-top))}
+#jardinClose{left:calc(12px + env(safe-area-inset-left));font-size:26px;padding:0}
+#jardinSound{right:calc(12px + env(safe-area-inset-right))}
+#jardin #jardinReplay{bottom:calc(18px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#fff8e9;color:#33200b;font-weight:600;white-space:nowrap;padding:0 23px}
+#jardinStatus{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:max-content;max-width:85%;background:#16130ed9;border-radius:14px;padding:12px 18px;text-align:center}
+#jardinStatus:empty{display:none}
 </style>
 <link rel="stylesheet" href="./love-days/love.css?v=rose2">
 <link rel="stylesheet" href="./zodiac.css"><script type="module" src="./zodiac.js"></script>
@@ -458,6 +469,13 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 
 </nav>
 
+<dialog id="jardin" aria-label="Jardin d’Ulysse" translate="no">
+  <video playsinline webkit-playsinline preload="none" aria-label="Jardin d’Ulysse"></video>
+  <span id="jardinStatus" role="status"></span>
+  <button type="button" id="jardinClose">×</button>
+  <button type="button" id="jardinSound"></button>
+  <button type="button" id="jardinReplay" hidden></button>
+</dialog>
 <div class="sheet" id="sheet"></div>
 <div id="toast"></div>
 <div class="veil" id="veil"><div class="ring"></div><div id="veilTxt"></div></div>
@@ -2271,10 +2289,89 @@ function showLove(s) {
   $('again').onclick = () => { loveShift = 0; loveStop(); hideSheet(); };
   if (demoOk()) $('lvNext').onclick = () => { loveShift++; showLove(s); };
 }
+// Restaurant pilot. The preview link can warm up playback on the scan tap
+// for Safari. This never selects a stone or bypasses recognition.
+const jardin = $('jardin'), film = jardin.querySelector('video');
+const filmURL = './video/jardin-ulysse.mp4';
+function primeJardin() {
+  if (!isAdmin && new URLSearchParams(location.search).get('v') !== 'jardin1') return;
+  if (!film.hasAttribute('src')) {
+    film.src = LOVE_SILENT;
+    film.play()?.catch(() => {});
+  }
+}
+function showJardin() {
+  const sound = $('jardinSound'), replay = $('jardinReplay'), status = $('jardinStatus');
+  const [close, mute, unmute, play, again, loading, failed, retry] = ({
+    ru: ['Закрыть', 'Выключить звук', 'Включить звук', 'Смотреть со звуком', 'Смотреть ещё раз', 'Загрузка…', 'Не удалось загрузить ролик', 'Повторить'],
+    en: ['Close', 'Mute', 'Sound on', 'Play with sound', 'Watch again', 'Loading…', 'Could not load the video', 'Retry'],
+    zh: ['关闭', '静音', '开启声音', '有声播放', '再看一次', '加载中…', '视频加载失败', '重试']
+  })[window.JK_LANG] || [];
+  $('jardinClose').setAttribute('aria-label', close);
+  $('jardinClose').onclick = () => jardin.close();
+  function button(label) {
+    status.textContent = film.error ? failed : '';
+    sound.hidden = true;
+    replay.textContent = label;
+    replay.hidden = false;
+  }
+  function playing() {
+    status.textContent = '';
+    sound.textContent = film.muted ? unmute : mute;
+    sound.hidden = false;
+    replay.hidden = true;
+  }
+  // A delayed play with audio may be blocked on iOS. Start inline muted,
+  // then replay from the first frame with sound on a single tap.
+  async function start() {
+    replay.hidden = sound.hidden = true;
+    status.textContent = loading;
+    if (film.error) film.load();
+    film.muted = false;
+    film.currentTime = 0;
+    try { await film.play(); }
+    catch (error) {
+      if (!jardin.open) return;
+      if (error.name === 'NotAllowedError') {
+        film.muted = true;
+        try { await film.play(); return; } catch (_) {}
+      }
+      if (jardin.open) button(film.error ? retry : play);
+    }
+  }
+  replay.onclick = start;
+  sound.onclick = () => {
+    if (film.muted) start();
+    else { film.muted = true; sound.textContent = unmute; }
+  };
+  film.onplaying = playing;
+  film.onended = () => button(again);
+  film.onpause = () => { if (jardin.open && !film.ended && !film.error) button(play); };
+  film.onerror = () => button(retry);
+  jardin.onclose = () => {
+    film.onplaying = film.onended = film.onpause = film.onerror = null;
+    film.pause();
+    film.removeAttribute('src');
+    film.load();
+  };
+  if (typeof jardin.showModal !== 'function') { location.assign(filmURL); return; }
+  jardin.showModal();
+  film.src = filmURL;
+  start();
+}
+window.addEventListener('pagehide', () => { if (jardin.open) jardin.close(); });
+
 async function showFound(r) {
   let s = r.stone;
   if (s.of) s = stones.find(x => x.id === s.of) || s;
   if (s.mode) { await showLive(s, !!r.cv); return; }
+  // «Рынок номер 2»: both registered faces resolve to this one catalog ID.
+  // Do not replace a live, sold or listed stone, or match by its editable label.
+  if (r.state === 'found' && FS.project === 'jadekey-46f37' && s.id === '9hN46rNP7D1S7PjxuXDr' &&
+      !s.consumed && !s.shopState && !r.stone.mode && !r.stone.consumed) {
+    showJardin();
+    return;
+  }
   const pct = Math.round(r.res.ratio * 100);
   if (s.love && s.love.to) { loveShift = 0; showLove(s); return; }
   const needsActivation = r.state === 'found' && !s.of && !s.consumed && !r.stone.mode && !r.stone.consumed && (!s.shopState || s.shopState === 'sold');
@@ -2322,6 +2419,7 @@ $('shutter').onclick = async () => {
   if (scanning) { cancelCapture(); return; }
   if (!extractor) { toast('Модель ещё загружается'); return; }
   activationMatch = null;
+  primeJardin();
   scanning = true; $('shutter').classList.add('busy'); hideSheet();
   try {
     if (Date.now() - lastLoad > 15000) loadStones();   // pick up stones added from other phones (runs while the camera starts)
