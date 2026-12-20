@@ -1842,11 +1842,16 @@ async function startCam(ctx) {
   }
   ctx.vid.srcObject = stream;
   await ctx.vid.play().catch(() => {});
+  if (!stream || ctx.vid.srcObject !== stream) return false;
+  if (ctx === camS) startScanPreview();
   ctx.idle.style.display = 'none';
   return true;
 }
 function stopCam() {
   cancelCapture();
+  cancelAnimationFrame(camS.preview);
+  camS.preview = null;
+  camS.guide = null;
   if (stream) stream.getTracks().forEach(t => t.stop());
   stream = null;
   for (const c of [camS, camA, camL]) { c.vid.srcObject = null; c.idle.style.display = ''; const g = c.ov.getContext('2d'); g.clearRect(0, 0, c.ov.width, c.ov.height); c.bar.style.width = '0'; }
@@ -1856,7 +1861,7 @@ function cancelCapture() { clearTimeout(camTimer); if (camJob) { const j = camJo
 const det = document.createElement('canvas');
 function detectFrame(ctx, last) {
   const vid = ctx.vid, vw = vid.videoWidth, vh = vid.videoHeight;
-  if (!vw) return null;
+  if (!vw || !vh || vid.readyState < 2) return null;
   const W = 480, sc = W / vw;
   det.width = W; det.height = Math.round(vh * sc);
   det.getContext('2d').drawImage(vid, 0, 0, det.width, det.height);
@@ -1890,14 +1895,43 @@ function sharpness(cv) {
   }
   return s2 / c - (s / c) ** 2;
 }
+// On some starts the native camera layer is letterboxed even when its CSS
+// box covers the stage. Paint the scanner and its guide in one coordinate
+// system. Detection and cropFrame still use the full camera resolution.
+function startScanPreview() {
+  cancelAnimationFrame(camS.preview);
+  camS.guide = null;
+  let lastPaint = -Infinity;
+  const paint = now => {
+    if (!camS.vid.srcObject) return;
+    camS.preview = requestAnimationFrame(paint);
+    if (now - lastPaint < 32 || camS.vid.readyState < 2) return;
+    lastPaint = now;
+    const guide = camS.guide;
+    const sameFrameSize = guide && guide.w === camS.vid.videoWidth && guide.h === camS.vid.videoHeight;
+    paintOverlay(camS, sameFrameSize ? guide.box : null, guide?.colour);
+  };
+  camS.preview = requestAnimationFrame(paint);
+}
 function drawOverlay(ctx, box, colour) {
-  const { vid, ov } = ctx, r = vid.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
-  ov.width = r.width * dpr; ov.height = r.height * dpr;
-  const g = ov.getContext('2d'); g.clearRect(0, 0, ov.width, ov.height);
-  if (!box) return;
+  if (ctx !== camS) return paintOverlay(ctx, box, colour);
+  ctx.guide = box && { box, colour, w: ctx.vid.videoWidth, h: ctx.vid.videoHeight };
+}
+function paintOverlay(ctx, box, colour) {
+  const { vid, ov } = ctx, r = ov.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2, 1600 / Math.max(r.width, r.height));
+  const w = Math.round(r.width * dpr), height = Math.round(r.height * dpr);
+  if (ov.width !== w) ov.width = w;
+  if (ov.height !== height) ov.height = height;
+  const g = ov.getContext('2d');
+  if (ctx !== camS) g.clearRect(0, 0, w, height);
   const vw = vid.videoWidth, vh = vid.videoHeight;
+  if (!vw || !vh) return;
   const k = Math.max(ov.width / vw, ov.height / vh);
   const ox = (ov.width - vw * k) / 2, oy = (ov.height - vh * k) / 2;
+  if (ctx === camS) g.drawImage(vid, ox, oy, vw * k, vh * k);
+  if (!box) return;
   g.save(); g.translate(ox + box.cx * k, oy + box.cy * k); g.rotate(box.angle * Math.PI / 180);
   const h = box.side / 1.12 / 2 * k, L = h * 0.32;
   g.strokeStyle = colour; g.lineWidth = 4 * dpr; g.lineCap = 'round';
