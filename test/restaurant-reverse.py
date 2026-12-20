@@ -108,7 +108,7 @@ async def exercise(browser, origin):
     assert side['update']['fields']['n']['doubleValue']>0
     assert not {'contacts','love','mode','owner','shopState'} & side['update']['fields'].keys()
     await page.evaluate("""id => JKL.showFound({state:'found',stone:{id:id+'_B',of:id}})""",FISH)
-    await expect(page.locator('#jardin video')).to_have_attribute('src','./video/fish-morjim.mp4')
+    await expect(page.locator('#jardin video')).to_have_attribute('src','./video/fish-morjim.mp4?v=crab2')
     await page.locator('#jardinClose').click()
     await page.locator('#nColl').click()
     await select(FISH)
@@ -131,7 +131,7 @@ async def exercise(browser, origin):
             {configurable:true,value:async()=>c.captureStream(12)});
     }""",image)
     await page.locator('#shutter').click()
-    await expect(page.locator('#jardin video')).to_have_attribute('src','./video/fish-morjim.mp4',timeout=50000)
+    await expect(page.locator('#jardin video')).to_have_attribute('src','./video/fish-morjim.mp4?v=crab2',timeout=50000)
     assert len(writes)==3
     assert not errors, errors
     await page.close()

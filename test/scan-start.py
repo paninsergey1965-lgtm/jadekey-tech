@@ -76,7 +76,7 @@ async def exercise(browser, origin):
       window.FishStone = {match:()=>id};
     }''', FISH)
     await page.locator('#shutter').click()
-    await expect(film).to_have_attribute('src', './video/fish-morjim.mp4')
+    await expect(film).to_have_attribute('src', './video/fish-morjim.mp4?v=crab2')
     await expect(film).to_have_attribute('aria-label', 'Fish · Morjim Beach')
     await expect(page.locator('#activateFoundStone')).to_have_count(0)
     await page.locator('#jardinClose').click()
@@ -86,7 +86,7 @@ async def exercise(browser, origin):
     await expect(page.locator('#jardin')).not_to_be_visible()
     await page.evaluate('''id => JKL.showFound({state:'found',stone:{id,contacts:{},thumb:''},
        res:{ratio:.79,inl:[1]}})''', FISH)
-    await expect(film).to_have_attribute('src', './video/fish-morjim.mp4')
+    await expect(film).to_have_attribute('src', './video/fish-morjim.mp4?v=crab2')
     await page.locator('#jardinClose').click()
     await page.evaluate("""() => JKL.showFound({state:'found',stone:{id:'other',
        name:'Рынок номер 2',contacts:{},thumb:''},res:{ratio:.75,inl:[1]}})""")
