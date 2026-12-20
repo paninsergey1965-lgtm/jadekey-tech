@@ -96,12 +96,44 @@ async def exercise(browser, origin):
     await page.close()
 
 
+async def contact_card(browser, origin):
+    page = await browser.new_page(viewport={'width':390, 'height':844}, service_workers='block')
+
+    async def intercept(route):
+        url = urlsplit(route.request.url)
+        if url.path.endswith('/jk2_stones'):
+            return await route.fulfill(json={'documents':[]})
+        if url.hostname == urlsplit(origin).hostname and route.request.method == 'GET' and not url.path.endswith(('.onnx', '.wasm')):
+            return await route.continue_()
+        return await route.abort()
+
+    await page.route('**/*', intercept)
+    show = """async (stone) => {
+      await JKL.showFound({state:'found', stone, res:{ratio:.5,inl:[1]}});
+      return stone;
+    }"""
+    card = dict(id='test-card', name='Панин Сергей', thumb='', contacts={'site':'https://jadekey.tech/'})
+    heading = page.locator('#sheet.on .sh-name')
+    for lang, expected in [('en','Sergei Panin'), ('zh','Sergei Panin'), ('ru','Панин Сергей')]:
+        await page.goto(origin+'/scan.html?test&lang='+lang, wait_until='domcontentloaded')
+        await page.wait_for_function('!!window.JKL')
+        assert await page.evaluate(show, card) == card
+        await expect(heading).to_have_text(expected)
+        await expect(page.locator('#sheet .row')).to_have_attribute('data-url', card['contacts']['site'])
+        for other in [dict(card, contacts={}), dict(card, name='Камень'), dict(card, name='Анна')]:
+            await page.evaluate(show, other)
+            await expect(heading).to_have_text(other['name'])
+    await page.close()
+
+
 async def main():
     with site() as origin:
         async with async_playwright() as pw:
             async with await pw.webkit.launch() as browser:
                 await exercise(browser, origin)
                 print('Passed: delayed catalog, guest retry, both restaurant films, sold and unrelated stones')
+                await contact_card(browser, origin)
+                print('Passed: contact card in English, Chinese and Russian')
 
 
 if __name__ == '__main__':

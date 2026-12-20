@@ -2057,7 +2057,10 @@ function bindRows() { document.querySelectorAll('#sheet .row[data-url]').forEach
 function stoneCard(s, state, extra = '') {
   const label = { found: 'Узнал', unknown: 'Не узнал', unsure: 'Не уверен', info: 'Камень' }[state] || '';
   const cls = state === 'unknown' ? 'bad' : state === 'unsure' ? 'warn' : '';
-  return `<div class="sh-head"><img class="sh-thumb" data-record="${esc(s.id)}" src="${s.thumb || ''}" alt=""><div><div class="sh-state ${cls}">${label}</div><div translate="no" class="sh-name">${esc(s.name)}</div>${s.jk ? `<span class="sh-jk">${esc(s.jk)}</span>` : ''}</div></div>${extra}`;
+  // Use the preferred spelling only when the JadeKey contact card is already visible.
+  const isJadeKeyCard = state === 'found' && s.name === 'Панин Сергей' && s.contacts?.site === 'https://jadekey.tech/';
+  const displayName = isJadeKeyCard && ['en', 'zh'].includes(window.JK_LANG) ? 'Sergei Panin' : s.name;
+  return `<div class="sh-head"><img class="sh-thumb" data-record="${esc(s.id)}" src="${s.thumb || ''}" alt=""><div><div class="sh-state ${cls}">${label}</div><div translate="no" class="sh-name">${esc(displayName)}</div>${s.jk ? `<span class="sh-jk">${esc(s.jk)}</span>` : ''}</div></div>${extra}`;
 }
 
 async function ownerLine(s) {
