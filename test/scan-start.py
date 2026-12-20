@@ -9,6 +9,7 @@ site = runpy.run_path('test/owner-views.py')['site']
 FRONT = '9hN46rNP7D1S7PjxuXDr'
 BACK = 'iJ44PUSQtAdz0unBEsq9'
 FISH = 'SKsx7WT8wfBnEO6C8mRU'
+BIRKIN = 'ThMrbD2xV8fyHkuleI4j'
 
 
 async def exercise(browser, origin):
@@ -88,6 +89,16 @@ async def exercise(browser, origin):
        res:{ratio:.79,inl:[1]}})''', FISH)
     await expect(film).to_have_attribute('src', './video/fish-morjim.mp4?v=crab2')
     await page.locator('#jardinClose').click()
+    # The Birkin clip uses full recognition, even when the guest catalog omits names.
+    await page.evaluate("""id => JKL.showFound({state:'found',stone:{id,thumb:''}})""", BIRKIN)
+    await expect(film).to_have_attribute('src', './video/birkin.mp4')
+    await expect(film).to_have_attribute('aria-label', 'JadeKey · Birkin')
+    await page.locator('#jardinClose').click()
+    for state, stone in [('found', {'id':'other','name':'Биркин'}), ('unsure', {'id':BIRKIN}),
+                         ('found', {'id':BIRKIN,'consumed':True}), ('found', {'id':BIRKIN,'shopState':'sold'})]:
+        await page.evaluate("""([state,s]) => JKL.showFound({state,stone:{thumb:'',contacts:{},...s},
+          res:{ratio:.4,inl:[1]}})""", [state, stone])
+        await expect(page.locator('#jardin')).not_to_be_visible()
     await page.evaluate("""() => JKL.showFound({state:'found',stone:{id:'other',
        name:'Рынок номер 2',contacts:{},thumb:''},res:{ratio:.75,inl:[1]}})""")
     await expect(page.locator('#activateFoundStone')).to_be_visible()
@@ -131,7 +142,7 @@ async def main():
         async with async_playwright() as pw:
             async with await pw.webkit.launch() as browser:
                 await exercise(browser, origin)
-                print('Passed: delayed catalog, guest retry, both restaurant films, sold and unrelated stones')
+                print('Passed: delayed catalog, guest retry, restaurant and Birkin films, sold and unrelated stones')
                 await contact_card(browser, origin)
                 print('Passed: contact card in English, Chinese and Russian')
 

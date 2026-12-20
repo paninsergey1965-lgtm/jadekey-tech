@@ -2414,13 +2414,15 @@ function showLove(s) {
   $('again').onclick = () => { loveShift = 0; loveStop(); hideSheet(); };
   if (demoOk()) $('lvNext').onclick = () => { loveShift++; showLove(s); };
 }
-// Restaurant pilot. The preview link can warm up playback on the scan tap
+// Public demo films. The scan tap can warm up playback
 // for Safari. This never selects a stone or bypasses recognition.
 const jardin = $('jardin'), film = jardin.querySelector('video');
 // Only a matching public catalog ID can select a film. The URL parameter
 // merely delays the general model download until the first unmatched scan.
 const FISH_ID = 'SKsx7WT8wfBnEO6C8mRU';
-const restaurantFilms = new Map([
+const catalogFilms = new Map([
+  ['ThMrbD2xV8fyHkuleI4j', { label: 'JadeKey · Birkin', src: './video/birkin.mp4',
+                             remote: 'https://jadekey.tech/video/birkin.mp4' }],
   ['9hN46rNP7D1S7PjxuXDr', { label: 'Jardin d’Ulysse', src: './video/jardin-ulysse.mp4' }],
   [FISH_ID, { label: 'Fish · Morjim Beach', src: './video/fish-morjim.mp4?v=crab2',
                             remote: 'https://jadekey.tech/video/fish-morjim.mp4?v=crab2' }]
@@ -2495,8 +2497,8 @@ function showFilm(venue) {
 }
 window.addEventListener('pagehide', () => { if (jardin.open) jardin.close(); });
 
-function restaurantStone(s, side) {
-  return FS.project === 'jadekey-46f37' && restaurantFilms.has(s?.id) && !s.of && !!side &&
+function isFilmStone(s, side) {
+  return FS.project === 'jadekey-46f37' && catalogFilms.has(s?.id) && !s.of && !!side &&
     (side.of || side.id) === s.id && !s.mode && !s.consumed && !s.shopState && !s.hidden &&
     !side.mode && !side.consumed && !side.hidden && !side.shopState &&
     !stones.some(x => x.mode && x.catalogId === s.id);
@@ -2510,7 +2512,7 @@ function quickRestaurant(cv) {
     if (!id) continue;
     const side = stones.find(x => x.id === id);
     const stone = side?.of ? stones.find(x => x.id === side.of) : side;
-    if (restaurantStone(stone, side)) return restaurantFilms.get(stone.id);
+    if (isFilmStone(stone, side)) return catalogFilms.get(stone.id);
   }
   return null;
 }
@@ -2520,8 +2522,8 @@ async function showFound(r) {
   if (s.mode) { await showLive(s, !!r.cv); return; }
   // Both sides of a registered stone resolve to the same public catalog ID.
   // Do not replace a live, sold or listed stone, or match by its editable label.
-  if (r.state === 'found' && restaurantStone(s, r.stone)) {
-    showFilm(restaurantFilms.get(s.id));
+  if (r.state === 'found' && isFilmStone(s, r.stone)) {
+    showFilm(catalogFilms.get(s.id));
     return;
   }
   const pct = Math.round(r.res.ratio * 100);
@@ -2760,7 +2762,7 @@ function canPrepareForShop(s) {
 // The Fish display stone is not merchandise. Allow a second recognition
 // record without granting it any of the shop publishing or pricing controls.
 function canAddReverse(s) {
-  return isAdmin && !!s && (s.id === FISH_ID ? restaurantStone(s, s) : canPrepareForShop(s)) &&
+  return isAdmin && !!s && (s.id === FISH_ID ? isFilmStone(s, s) : canPrepareForShop(s)) &&
     !stones.some(x => x.of === s.id && !x.mode);
 }
 function shopPhotoFromFrame(source, box) {
@@ -4308,7 +4310,7 @@ async function liveCapture(side) {
       if (r.state !== 'found') return fail('Не узнаю камень JadeKey. Оживить можно только камень из магазина JadeKey. Положи его на белый лист бумаги, не под лампой сверху, и сними ещё раз.');
       let cs = r.stone;
       if (cs.of && !cs.mode) cs = stones.find(x => x.id === cs.of) || cs;   // the shop shot both sides: either side opens the stone
-      if (restaurantStone(cs, r.stone)) { veil(); stopCam(); showFilm(restaurantFilms.get(cs.id)); return; }
+      if (isFilmStone(cs, r.stone)) { veil(); stopCam(); showFilm(catalogFilms.get(cs.id)); return; }
       if (cs.mode || cs.of) { const m = cs.of || cs.id; return fail(myIds().has(m) ? 'Этот камень ты уже оживил. Он в «Моих камнях».' : 'Этот камень уже оживлён.'); }
       if (cs.shopState) {
         const fresh = fromFs((await fsCall(`${BASE}/${COL}/${cs.id}?key=${FS.key}&mask.fieldPaths=shopState&mask.fieldPaths=buy`)).fields);
@@ -4397,7 +4399,10 @@ function catalogActivation(match) {
   if (!source || !side || (side.of || side.id) !== source.id || side.g !== match.g || source.of) {
     throw new Error('Камень больше не найден. Открой «Сканер» и попробуй ещё раз.');
   }
-  if (restaurantStone(source, side)) throw new Error(window.JK_T('Этот камень открывает ролик ресторана. Перейди в сканер.'));
+  if (isFilmStone(source, side)) {
+    throw new Error(({ en: 'Scan this stone in the scanner to play its video.', zh: '请在扫描器中扫描这颗石头以播放视频。' })[window.JK_LANG] ||
+      'Чтобы посмотреть ролик, открой «Сканер» и наведи камеру на камень.');
+  }
   if (source.mode || source.consumed || side.mode || side.consumed || stones.some(x => x.mode && x.catalogId === source.id)) {
     throw new Error('Этот камень уже ожил. Проверь «Мои камни».');
   }
