@@ -1,0 +1,86 @@
+"""Run from the site root. No real accounts, video upload or Firestore traffic."""
+import asyncio
+import runpy
+from urllib.parse import urlsplit, parse_qs
+
+from playwright.async_api import async_playwright, expect
+
+site = runpy.run_path('test/owner-views.py')['site']
+FRONT = '9hN46rNP7D1S7PjxuXDr'
+BACK = 'iJ44PUSQtAdz0unBEsq9'
+
+
+async def exercise(browser, origin):
+    page = await browser.new_page(locale='en-US', viewport={'width':390, 'height':844})
+    requests, errors = [], []
+    page.on('pageerror', lambda err: errors.append(str(err)))
+    gate = asyncio.Event()
+    failed = True
+
+    async def intercept(route):
+        url = urlsplit(route.request.url)
+        if url.scheme in ('data', 'blob'):
+            return await route.continue_()
+        if url.hostname == '127.0.0.1':
+            if url.path.endswith(('.onnx', '.wasm')):
+                errors.append('unexpected model download')
+                return await route.abort()
+            return await route.continue_()
+        if url.hostname == 'firestore.googleapis.com' and url.path.endswith('/jk2_stones'):
+            requests.append(route.request)
+            await gate.wait()
+            if failed:
+                return await route.fulfill(status=503, json={'error':{'message':'Unavailable'}})
+            docs = [{'name':'test/'+FRONT, 'fields':{}},
+                    {'name':'test/'+BACK, 'fields':{'of':{'stringValue': FRONT}}}]
+            return await route.fulfill(json={'documents':docs})
+        errors.append(url.hostname)
+        await route.abort()
+
+    await page.route('**/*', intercept)
+    await page.goto(origin+'/scan.html?venue=jardin&test', wait_until='domcontentloaded')
+    await page.wait_for_function('!!window.JKL')
+    # Exercise the scan button and its delayed first read, independent of model accuracy.
+    await page.evaluate("""() => {
+      const c=document.createElement('canvas');c.width=600;c.height=800;
+      const paint=()=>{const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,600,800);
+        g.fillStyle='#225ab5';g.fillRect(180,280,240,240)};
+      paint(); setInterval(paint,80);
+      Object.defineProperty(Object.getPrototypeOf(navigator.mediaDevices),'getUserMedia',
+        {configurable:true,value:async()=>c.captureStream(12)});
+      window.JardinStone={match:()=> 'iJ44PUSQtAdz0unBEsq9'};
+    }""")
+    await page.locator('#shutter').click()
+    await expect(page.locator('#msgS')).to_have_text('Loading the catalog…')
+    assert len(requests)==1 and 'authorization' not in requests[0].headers
+    assert 'thumb' not in parse_qs(urlsplit(requests[0].url).query)['mask.fieldPaths']
+    await expect(page.locator('#chip')).not_to_have_class('chip ok')
+    await expect(page.locator('#sheet.on')).to_have_count(0)
+    gate.set()
+    await expect(page.locator('#retryScan')).to_be_visible()
+    await expect(page.locator('#sheet')).to_contain_text('Catalog unavailable')
+    assert len(requests)==1
+    failed=False
+    await page.locator('#retryScan').click()
+    await expect(page.locator('#jardin')).to_be_visible()
+    await expect(page.locator('#activateFoundStone')).to_have_count(0)
+    assert len(requests)==2
+    await page.locator('#jardinClose').click()
+    await page.evaluate("""() => JKL.showFound({state:'found',stone:{id:'other',
+       name:'Рынок номер 2',contacts:{},thumb:''},res:{ratio:.75,inl:[1]}})""")
+    await expect(page.locator('#activateFoundStone')).to_be_visible()
+    await expect(page.locator('#jardin')).not_to_be_visible()
+    assert not errors, errors
+    await page.close()
+
+
+async def main():
+    with site() as origin:
+        async with async_playwright() as pw:
+            async with await pw.webkit.launch() as browser:
+                await exercise(browser, origin)
+                print('Passed: delayed catalog, guest retry, linked face, unrelated stone')
+
+
+if __name__ == '__main__':
+    asyncio.run(main())
