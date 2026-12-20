@@ -12,6 +12,46 @@ function asDocument(data) {
 }
 const safe = v => String(v ?? '').toLowerCase();
 
+// Resolve the selected catalog record, never its editable text (PW3 also matches PW32).
+export function linkedActivation(all, source) {
+  if (!source?.id || source.mode || source.of) return null;
+  const current = all.find(s => s.id === source.id && !s.of && !s.mode);
+  if (!current || current.g !== source.g) return { ambiguous: true };
+  const same = s => !!source.g && source.g === s.g;
+  const candidates = all.filter(s => !s.of && s.mode &&
+    (s.catalogId === source.id || (!s.catalogId && same(s))));
+  if (!candidates.length && !current.consumed) return null;
+  const main = candidates[0];
+  if (candidates.length !== 1 || !main.owner || !same(main) ||
+      (!main.catalogId && all.filter(s => !s.of && !s.mode && same(s)).length !== 1)) {
+    return { ambiguous: true };
+  }
+  const sides = all.filter(s => s.of === main.id);
+  if (sides.some(s => s.owner !== main.owner || s.mode !== main.mode)) return { ambiguous: true };
+  return { main, sides, catalog: current };
+}
+
+// Never use a reporting match to change a stone or reassign its owner.
+export function reconcileActivations(docs, records) {
+  const main = docs.filter(s => !s.of);
+  const catalog = new Map(main.filter(s => !s.mode).map(s => [s.id, s]));
+  const patterns = new Map();
+  for (const s of catalog.values()) {
+    if (s.g) patterns.set(s.g, patterns.has(s.g) ? null : s);
+  }
+  const emails = new Map(records.filter(r => r.verified === true && r.id === r.owner && r.email)
+    .map(r => [r.id, r.email]));
+  const linked = new Set();
+  const active = main.filter(s => s.mode).map(main => {
+    let source = main.catalogId ? catalog.get(main.catalogId) : patterns.get(main.g);
+    if (source?.g && main.g && source.g !== main.g) source = null;
+    if (source) linked.add(source.id);
+    return { main, source, email: emails.get(main.owner) };
+  }).sort((a,b) => (b.main.time || 0) - (a.main.time || 0));
+  const sold = [...catalog.values()].filter(s => s.shopState === 'sold');
+  return { active, sold: sold.length, pending: sold.filter(s => !linked.has(s.id)) };
+}
+
 export function initJadeKeyAdmin(ctx) {
   const root = `projects/${ctx.project}/databases/(default)/documents`;
   const api = `https://firestore.googleapis.com/v1/${root}`;
@@ -245,15 +285,84 @@ export function initJadeKeyAdmin(ctx) {
     } finally { clearTimeout(timer); }
   }
 
+  function modeFields(s) {
+    const options = Object.entries(ctx.modeNames).filter(([k]) => k !== 'mem');
+    return `<label class="lbl" for="cliMode">Режим</label><select class="fld" id="cliMode">${options.map(([m, label]) =>
+      `<option value="${ctx.esc(m)}" ${m === s.mode ? 'selected' : ''}>${ctx.esc(label)}</option>`).join('')}</select>
+      <div class="btns"><button class="btn main" id="cliModeSave">Сохранить режим</button></div>`;
+  }
+
+  function bindMode(group, done) {
+    const s = group.main, button = document.getElementById('cliModeSave');
+    button.onclick = async () => {
+      if (!ctx.isAdmin() || button.disabled) return;
+      const mode = document.getElementById('cliMode').value;
+      if (!Object.hasOwn(ctx.modeNames, mode) || mode === 'mem') return;
+      if (mode === s.mode) return ctx.toast('Режим не изменился');
+      const docs = [s, ...group.sides];
+      if (!s.owner || docs.some(d => !d.updateTime || d.mode !== s.mode || d.owner !== s.owner)) {
+        return ctx.toast('Обнови коллекцию и проверь владельца камня');
+      }
+      if (!confirm(`Сменить режим камня на «${ctx.modeNames[mode]}»?`)) return;
+      button.disabled = true;
+      try {
+        // Same atomic edit from either screen. A reset, transfer or mode change
+        // since the dialog opened must reject the entire write, including the log.
+        await commit(docs.map(x => updateWrite('jk2_stones', x.id, { mode }, x.updateTime)),
+          'mode', s.id, s.owner, s.owner, `${s.mode} -> ${mode}`, false);
+      } catch (e) {
+        button.disabled = false;
+        return ctx.toast('Не удалось подтвердить смену режима. Обнови коллекцию.', 6500);
+      }
+      if (!ctx.isAdmin()) return;
+      ctx.toast('Режим изменён');
+      try { await ctx.loadStones(); } catch (_) { /* Check the refreshed data below. */ }
+      if (!ctx.isAdmin() || !button.isConnected || !button.closest('.on')) return;
+      if (!docs.every(d => ctx.getStones().some(x => x.id === d.id && x.owner === s.owner && x.mode === mode))) {
+        ctx.hideSheet();
+        return ctx.toast('Режим сохранён. Обнови коллекцию.', 6500);
+      }
+      done();
+    };
+  }
+
+  function catalogMode(holder, source) {
+    holder.replaceChildren();
+    if (!ctx.isAdmin() || !source) return false;
+    const group = linkedActivation(ctx.getStones(), source);
+    if (!group) return false;
+    if (group.ambiguous || !Object.hasOwn(ctx.modeNames, group.main.mode)) {
+      holder.innerHTML = '<p class="sh-note">Проверь активацию в разделе «Клиенты»</p>';
+      return true;
+    }
+    const s = group.main;
+    holder.innerHTML = `<div class="lbl">Текущий режим</div>
+      <div class="btns"><button type="button" class="btn main" data-live-mode>
+      <span>${ctx.esc(ctx.modeNames[s.mode])}</span> · <span>Сменить режим</span></button></div>`;
+    holder.querySelector('button').onclick = () => {
+      if (!ctx.isAdmin()) return;
+      ctx.sheet(`<div class="sh-head"><img class="sh-thumb" src="${ctx.esc(s.thumb || '')}" alt="">
+        <div><div class="sh-state">Живой камень</div>
+        <div translate="no" class="sh-name">${ctx.esc(stoneLabel(group))}</div></div></div>
+        ${modeFields(s)}<button class="btn" id="cliCancelMode">Отмена</button>`);
+      document.getElementById('cliCancelMode').onclick = ctx.hideSheet;
+      bindMode(group, () => {
+        ctx.hideSheet();
+        // The editor may still contain other unsaved fields.
+        if (holder.isConnected) catalogMode(holder, source);
+      });
+    };
+    return true;
+  }
+
   function openStone(group, uid, query = '') {
     if (!group) return;
-    const s = group.main, modeOptions = Object.entries(ctx.modeNames).filter(([k]) => k !== 'mem');
+    const s = group.main;
     const targets = clients.filter(c => c.uid !== uid && c.verified === true && c.email)
       .sort((a, b) => a.email.localeCompare(b.email));
     ctx.sheet(`<div class="sh-head"><div><div class="sh-state">Камень клиента</div><div class="sh-name">${ctx.esc(details.get(s.id) || 'Живой камень')}</div></div></div>
-      <p class="sub">${ctx.esc(group.catalog?.jk || s.id)} · ${group.sides.length + 1} сторон(ы)</p>
-      <label class="lbl" for="cliMode">Режим</label><select class="fld" id="cliMode">${modeOptions.map(([m, label]) => `<option value="${ctx.esc(m)}" ${m === s.mode ? 'selected' : ''}>${ctx.esc(label)}</option>`).join('')}</select>
-      <div class="btns"><button class="btn main" id="cliModeSave">Сохранить режим</button></div>
+      <p class="sub">${ctx.esc(group.catalog?.jk || group.catalog?.name || s.id)} · ${group.sides.length + 1} сторон(ы)</p>
+      ${modeFields(s)}
       ${targets.length ? `<div class="rows"><label class="lbl" for="cliTransferTo">Передать другому подтверждённому клиенту</label>
         <select class="fld" id="cliTransferTo"><option value="">Выбери почту нового владельца</option>${targets.map(c => `<option value="${ctx.esc(c.uid)}">${ctx.esc(c.email)}</option>`).join('')}</select>
         <p class="sub">Передаются все стороны и текущий профиль с личными данными. Старые подарочные ссылки отключаются. Передавай только с согласия владельца.</p>
@@ -262,15 +371,7 @@ export function initJadeKeyAdmin(ctx) {
       <p class="sub" id="cliResetStatus" role="status" style="display:none"></p>
       <button class="btn" id="cliStoneBack">Назад</button>`);
     document.getElementById('cliStoneBack').onclick = () => openClient(uid, query);
-    document.getElementById('cliModeSave').onclick = async () => {
-      const mode = document.getElementById('cliMode').value;
-      if (mode === s.mode) return ctx.toast('Режим не изменился');
-      if (!confirm(`Сменить режим камня на «${ctx.modeNames[mode]}»?`)) return;
-      try {
-        await commit([s, ...group.sides].map(x => updateWrite('jk2_stones', x.id, { mode })), 'mode', s.id, uid, uid, `${s.mode} -> ${mode}`);
-        ctx.toast('Режим изменён'); openClient(uid, query);
-      } catch (e) { ctx.toast('Не удалось изменить: ' + e.message, 6500); }
-    };
+    bindMode(group, () => openClient(uid, query));
     if (targets.length) document.getElementById('cliTransfer').onclick = async () => {
       const targetUid = document.getElementById('cliTransferTo').value;
       const target = targets.find(c => c.uid === targetUid);
@@ -356,5 +457,76 @@ export function initJadeKeyAdmin(ctx) {
     };
   }
 
-  return { open };
+  // Independent, read-only view: the scanner cache can be compact or stale.
+  async function reportDocs(collection, fields) {
+    const query = new URLSearchParams({ pageSize: '500' });
+    for (const field of fields) query.append('mask.fieldPaths', field);
+    const docs = [], tokens = new Set();
+    for (;;) {
+      const page = await apiCall('GET', '/' + collection + '?' + query);
+      if ((page.documents !== undefined && !Array.isArray(page.documents)) || (!page.documents && collection === 'jk2_stones')) {
+        throw new Error('Invalid report page');
+      }
+      for (const doc of page.documents || []) {
+        docs.push({ ...ctx.fromFs(doc.fields), id: doc.name.split('/').pop(), time: Date.parse(doc.createTime) });
+      }
+      if (!page.nextPageToken) return docs;
+      if (tokens.has(page.nextPageToken)) throw new Error('Repeated report page');
+      tokens.add(page.nextPageToken);
+      query.set('pageToken', page.nextPageToken);
+    }
+  }
+
+  async function openActivity() {
+    if (!ctx.isAdmin()) return;
+    const en = window.JK_LANG === 'en';
+    const t = (ru, eng) => en ? eng : ru;
+    const esc = ctx.esc;
+    ctx.sheet(`<section id="jkActivity"><div class="sh-head"><div class="sh-name">${t('Активации', 'Activations')}</div>
+      <button class="day-pill" id="jkReload">${t('Обновить', 'Refresh')}</button>
+      <button class="day-pill" id="jkDone">${t('Закрыть','Close')}</button></div>
+      <div id="jkReport" aria-live="polite">${t('Загружаю сведения…', 'Loading…')}</div></section>`);
+    const box = document.getElementById('jkReport');
+    document.getElementById('jkReload').onclick = openActivity;
+    document.getElementById('jkDone').onclick = ctx.hideSheet;
+    const [catalog, index] = await Promise.allSettled([
+      reportDocs('jk2_stones', ['of','mode','owner','catalogId','name','jk','g','shopState']),
+      reportDocs('jk2_clients', ['owner','verified','email'])
+    ]);
+    if (!box.isConnected || !ctx.isAdmin()) return;
+    if (catalog.status !== 'fulfilled' || !catalog.value.some(s => !s.of && !s.mode)) {
+      box.textContent = t('Не удалось загрузить каталог. Обнови сведения.', 'Catalog unavailable. Please refresh.');
+      return;
+    }
+    const contacts = index.status === 'fulfilled';
+    const { active, sold, pending } = reconcileActivations(catalog.value, contacts ? index.value : []);
+    const stamp = new Intl.DateTimeFormat(en ? 'en-GB' : 'ru-RU', {
+      day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit', timeZone:'Asia/Kolkata'
+    });
+    const label = s => s?.jk || s?.name || t('Без привязки к каталогу', 'No catalog match');
+    const missing = contacts ? t('Нет подтверждённой почты', 'No verified email') : t('Почта недоступна', 'Email unavailable');
+    box.innerHTML = `<div class="sub">${t('Активаций','Activations')} · ${active.length} &nbsp; ${t('Отмечено «Куплен»','Marked sold')} · ${sold}</div>
+      <details><summary>${t('Куплены без найденной активации','Sold without a matched activation')} · ${pending.length}</summary>
+      <div translate="no">${pending.map(s => esc(label(s))).join(', ') || '—'}</div></details>
+      <div class="sub">${t('Время Гоа. Почта текущего владельца.', 'Goa time. Current owner email.')}</div>
+      ${contacts ? '' : '<p role="alert">' + t('Не удалось загрузить почту. Попробуй обновить.', 'Could not load emails. Try refreshing.') + '</p>'}
+      <input class="fld" type="search" id="jkFilter" autocomplete="off" placeholder="${t('Номер, название или почта','Number, title or email')}" aria-label="${t('Поиск активаций','Search activations')}">
+      <div class="rows" id="jkEvents"></div>`;
+    const renderList = q => {
+      const items = active.filter(({ source, email, main }) => !q ||
+        [source?.jk, source?.name, email, main.owner].some(v => safe(v).includes(q)));
+      box.querySelector('#jkEvents').innerHTML = items.map(({ source, main, email }) => {
+        const date = Number.isFinite(main.time) ? stamp.format(main.time) : t('Дата неизвестна','Date unknown');
+        const mode = ctx.modeNames[main.mode] || main.mode;
+        const status = !source ? t('Статус неизвестен','Sale status unknown') : source.shopState === 'sold' ? t('Куплен','Sold') : t('Без отметки о продаже','No sale marker');
+        return `<div class="row"><span><strong translate="no">${esc(label(source))}</strong>
+          <small>${esc(date)} · ${esc(mode)} · ${status}</small>
+          <b translate="no">${esc(email || missing)}</b></span></div>`;
+      }).join('') || t('Нет подходящих записей', 'No matching records');
+    };
+    box.querySelector('#jkFilter').oninput = e => renderList(safe(e.target.value).trim());
+    renderList('');
+  }
+
+  return { open, catalogMode, openActivity };
 }

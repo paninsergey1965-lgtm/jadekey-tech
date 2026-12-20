@@ -46,6 +46,7 @@ async def exercise(browser, origin, native):
     auth = asyncio.Event()
     came_for_catalog = asyncio.Event()
     is_failure = False
+    no_index = False
     signed_in = []
     private_reads = []
     thumb = 'data:image/gif;base64,R0lGODlhAQABAAD/ACwAAAAAAQABAAACADs='
@@ -74,6 +75,26 @@ async def exercise(browser, origin, native):
                 signed_in.append(req.post_data_json["email"])
                 return await send(dict(idToken="owner", refreshToken="owner-refresh", localId="owner", expiresIn="3600"))
         if url.hostname == "firestore.googleapis.com" and req.method == "GET":
+            if path.endswith("/jk2_clients"):
+                assert req.headers.get("authorization") == "Bearer admin"
+                if no_index:
+                    return await send({"error":{"message":"Unavailable"}},503)
+                if parse_qs(url.query).get("pageToken") == ["second"]:
+                    return await send({"documents":[document("jk2_clients/owner",owner="owner",
+                                                              email="tester@example.com",verified=True)]})
+                return await send({"documents":[document("jk2_clients/another",owner="another",
+                                                          email="hidden@example.com",verified=False)],
+                                   "nextPageToken":"second"})
+            fields = set(parse_qs(url.query).get("mask.fieldPaths", []))
+            if path.endswith("/jk2_stones") and {"name", "owner"} <= fields and not fields & {"thumb", "contacts"}:
+                assert req.headers.get("authorization") == "Bearer admin"
+                return await send({"documents":[
+                    document("jk2_stones/old",mode="fc",owner="another",g="ambiguous"),
+                    document("jk2_stones/holder",jk="L29",shopState="sold",g="ambiguous"),
+                    document("jk2_stones/unlinked",jk="L30",shopState="sold",g="ambiguous"),
+                    document("jk2_stones/side",of="new",mode="fc",owner="owner"),
+                    dict(document("jk2_stones/new",mode="path",catalogId="holder",g="ambiguous",owner="owner"),
+                         createTime="2026-12-19T22:02:12Z")]})
             if path.endswith("/jk2_stones"):
                 is_admin = req.headers.get("authorization") == "Bearer admin"
                 catalog_roles.append(is_admin)
@@ -114,6 +135,28 @@ async def exercise(browser, origin, native):
         await expect(page.locator("#lvMine .mine b")).to_have_text("Сергей")
         await page.locator("#nColl").click()
         await expect(page.locator("#grid [data-id=inventory] b")).to_have_text("L29")
+        await page.locator("#activityBtn").click()
+        await expect(page.locator("#jkEvents .row")).to_have_count(2)
+        first = page.locator("#jkEvents .row").first
+        for value in ("L29","03:32","tester@example.com"):
+            await expect(first).to_contain_text(value)
+        await expect(page.locator("#jkActivity")).not_to_contain_text("hidden@example.com")
+        await expect(page.locator("#jkActivity details")).to_contain_text("L30")
+        await expect(page.locator("#jkActivity details")).not_to_contain_text("L29")
+        await page.locator("#jkFilter").fill("L29")
+        await expect(page.locator("#jkEvents .row")).to_have_count(1)
+        no_index = True
+        await page.locator("#jkReload").click()
+        await expect(page.locator("#jkReport [role=alert]")).to_be_visible()
+        await expect(page.locator("#jkEvents .row")).to_have_count(2)
+        await expect(page.locator("#jkActivity")).not_to_contain_text("tester@example.com")
+        no_index = False
+        await page.locator("#jkDone").click()
+        await expect(page.locator("#jkActivity")).to_have_count(0)
+        await page.locator("#activityBtn").click()
+        await expect(page.locator("#jkEvents .row").first).to_contain_text("tester@example.com")
+        await page.locator("#jkDone").click()
+        await expect(page.locator("#jkActivity")).to_have_count(0)
         await page.locator("#search").fill("L29")
         await expect(page.locator("#grid .card")).to_have_count(1)
         await page.locator("#nLive").click()
@@ -121,6 +164,9 @@ async def exercise(browser, origin, native):
         await expect(page.locator("#roleBuyer")).to_have_attribute("aria-pressed","true")
         await expect(page.locator("#lvMine .mine b")).to_have_text("Сергей")
         await expect(page.locator("#nColl")).to_be_hidden()
+        await expect(page.locator("#activityBtn")).to_be_hidden()
+        await page.evaluate("document.getElementById('activityBtn').click()")
+        await expect(page.locator("#jkActivity")).to_have_count(0)
         await page.locator("#lvMine .mine").click()
         await expect(page.locator("#mOpen")).to_be_visible()
         await page.locator("#mOpen").click()

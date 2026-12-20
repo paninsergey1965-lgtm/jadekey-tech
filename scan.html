@@ -98,6 +98,14 @@ body.admin-view .sheet.on:is(.fc,.love,.luna,.tal,.path,.ny,.mem) > .grab{displa
 .cli-row{min-height:44px;padding:6px 10px;gap:4px}
 .cli-thumb{width:36px;height:36px;object-fit:cover;border-radius:7px;flex:none}
 #cliRows .cli-row small{letter-spacing:normal;text-transform:none}
+#jkActivity .sh-head{flex-wrap:wrap;gap:6px}
+#jkActivity .sh-name{flex:1}
+#jkActivity .day-pill{margin:0;padding:7px 10px;font-size:14px}
+#jkActivity .row b{white-space:normal;overflow-wrap:anywhere;user-select:text;-webkit-user-select:text}
+#jkActivity .row small{letter-spacing:normal;text-transform:none;line-height:1.55;font-size:13px}
+#jkActivity .row strong{color:var(--jade);font-size:16px}
+#jkActivity summary{padding:12px 0;cursor:pointer}
+#jkActivity .sub{margin:8px 0;font-size:14px;line-height:1.4}
 #cliUnlinked summary{padding:12px 4px;cursor:pointer;color:var(--mute)}
 #cliUnlinked .rows{margin-top:0}
 .row small{display:block;color:var(--mute);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
@@ -367,7 +375,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
   <div class="page">
     <h1>Коллекция</h1>
     <button class="btn main" id="novPhotos" style="display:none">Опубликовать партию L10–L25</button><div class="sub" id="collSub">Загружаю…</div>
-    <button class="day-pill" id="dsBtn" type="button" style="margin:6px 0 12px;display:inline-block">Датасет: подключить</button> <button class="day-pill" id="soldBtn" type="button" style="margin:6px 0 12px;display:inline-block">Проданные: показать</button> <button class="day-pill" id="loveCalendarAdmin" type="button" style="display:none">Любовь · календарь</button> <button class="day-pill" id="clientsBtn" type="button" style="margin:6px 0 12px;display:none">Клиенты</button> <button class="day-pill" id="supportInboxBtn" type="button" style="margin:6px 0 12px;display:none">Чаты</button>
+    <button class="day-pill" id="dsBtn" type="button" style="margin:6px 0 12px;display:inline-block">Датасет: подключить</button> <button class="day-pill" id="soldBtn" type="button" style="margin:6px 0 12px;display:inline-block">Исходные карточки: показать</button> <button class="day-pill" id="loveCalendarAdmin" type="button" style="display:none">Любовь · календарь</button> <button class="day-pill" id="activityBtn" type="button" style="margin:6px 0 12px;display:none">Активации</button> <button class="day-pill" id="clientsBtn" type="button" style="margin:6px 0 12px;display:none">Клиенты</button> <button class="day-pill" id="supportInboxBtn" type="button" style="margin:6px 0 12px;display:none">Чаты</button>
     <input class="search" id="search" placeholder="Поиск по названию или JK-номеру" autocomplete="off">
     <div class="grid" id="grid"></div>
     <div class="h2" id="legacyTitle">Старый каталог</div>
@@ -400,8 +408,11 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
     <div id="formPart" style="display:none">
       <label class="lbl">Название</label>
       <input class="fld" id="fName" placeholder="Например, Агат розовый №3" autocomplete="off">
-      <label class="lbl">Режим, который купили</label>
+      <div id="fActiveMode"></div>
+      <div id="fPackage">
+      <label class="lbl" for="fBuy">Режим, который купили</label>
       <select class="fld" id="fBuy"><option value="fc">Печенье</option><option value="love" selected>Love + Печенье</option><option value="luna">Луна</option><option value="tal">Талисман</option><option value="path">Путь</option></select>
+      </div>
       <label class="lbl">JK-номер</label>
       <input class="fld" id="fJk" placeholder="JK-000009" autocomplete="off" autocapitalize="characters">
       <label class="lbl">Контакты владельца</label>
@@ -480,7 +491,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 <div id="toast"></div>
 <div class="veil" id="veil"><div class="ring"></div><div id="veilTxt"></div></div>
 
-<script src="./jk-english.js"></script>
+<script src="./jk-english.js?v=owner-modes-20261220"></script>
 <script defer src="./jk-jardin.js?v=fish2"></script>
 <script>
 // ---------- language (RU / EN / ZH) ----------
@@ -873,7 +884,7 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
 </script>
 <script type="module">
 import { initJadeKeyAccounts } from './jk-accounts.js?v=owner-recovery-49';
-import { initJadeKeyAdmin } from './jk-admin.js?v=english-confirm';
+import { initJadeKeyAdmin, linkedActivation } from './jk-admin.js?v=owner-modes-20261220';
 import { initJadeKeySupport } from './jk-support.js?v=20261124-01';
 import { pipeline, RawImage, env } from './vendor/transformers.min.js';
 
@@ -1607,6 +1618,8 @@ function setAdmin(on) {
   $('nAdd').style.display = isAdmin ? '' : 'none';
   $('loveCalendarAdmin').style.display = isAdmin ? '' : 'none';
   $('loveCalendarAdmin').onclick = () => { if (isAdmin) openLoveCalendar({id:'expert-love'},{}); };
+  $('activityBtn').style.display = isAdmin ? '' : 'none';
+  if (!isAdmin && $('jkActivity')) hideSheet();
   if ($('clientsBtn')) $('clientsBtn').style.display = isAdmin ? '' : 'none';
   if ($('supportInboxBtn')) $('supportInboxBtn').style.display = isAdmin ? '' : 'none';
   if ($('dsBtn')) { $('dsBtn').onclick = dsSetup; dsCount(0); }
@@ -1615,7 +1628,7 @@ function setAdmin(on) {
 
 }
 function updateSoldBtn() {
-  $('soldBtn').textContent = window.showSold ? 'Проданные: скрыть' : 'Проданные: показать';
+  $('soldBtn').textContent = window.showSold ? 'Исходные карточки: скрыть' : 'Исходные карточки: показать';
 }
 async function authHeaders() {
   // Keep the customer and administrator credentials separate.
@@ -1641,10 +1654,9 @@ function catalogChannel(stone) {
   return '';
 }
 function activationMode(stone, side) {
-  if (catalogChannel(stone) === 'wb') return 'love';
   const purchased = stone.buy || side.buy || 'love';
   const mode = purchased === 'ny' ? 'luna' : purchased;
-  return LIVE_MODES[mode] ? mode : 'love';
+  return Object.hasOwn(LIVE_MODES, mode) ? mode : 'love';
 }
 function prepStone(s) { s.gv = s.g ? b64F32(s.g) : null; try { s.love = s.love ? JSON.parse(s.love) : null; } catch (e) { s.love = null; } s.contacts = (() => { try { return JSON.parse(s.contacts || '{}'); } catch (e) { return {}; } })(); return s; }
 let lastLoad = 0;
@@ -2047,7 +2059,7 @@ async function identify(cv, status = () => {}) {
 // ---------- sheet ----------
 function openLink(url) { if (/^(tel:|mailto:)/.test(url)) location.href = url; else window.open(url, '_blank'); }
 function sheet(html) { const s = $('sheet'); s.classList.remove('love', 'ny', 'tal', 'path', 'luna', 'fc', 'mem'); s.innerHTML = '<div class="grab"></div>' + html; s.classList.add('on'); s.scrollTop = 0; }
-function hideSheet() { if ($('loveDaily')) loveStop(); $('sheet').classList.remove('on'); }
+function hideSheet() { if ($('jkActivity')) $('jkActivity').remove(); if ($('loveDaily')) loveStop(); $('sheet').classList.remove('on'); }
 function contactRows(c) {
   const defs = [['phone', '📞', 'Телефон', v => 'tel:' + v], ['tg', '✈️', 'Telegram', v => 'https://t.me/' + v.replace('@', '')], ['email', '✉️', 'Email', v => 'mailto:' + v], ['site', '🔗', 'Сайт', v => /^https?:/.test(v) ? v : 'https://' + v]];
   return defs.filter(d => c[d[0]]).map(d => `<button class="row" data-url="${esc(d[3](c[d[0]]))}"><span><small>${d[2]}</small><b>${esc(c[d[0]])}</b></span><span style="flex:none;color:var(--mute)">›</span></button>`).join('');
@@ -2640,7 +2652,12 @@ function renderColl() {
   const all = stones.filter(s => !s.of && (window.showSold || !s.consumed));
   const list = all.filter(s => !q || (s.name || '').toLowerCase().includes(q) || (s.jk || '').toLowerCase().includes(q));
   $('collSub').textContent = all.length ? `${all.length} ${(n => n % 10 === 1 && n % 100 !== 11 ? 'камень' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'камня' : 'камней')(all.length)} в основном каталоге` : 'В основном каталоге пока нет камней.';
-  $('grid').innerHTML = list.map(s => `<button class="card" data-id="${esc(s.id)}"><img loading="lazy" src="${esc(s.thumb || '')}" alt=""><div><b translate="no">${esc(s.name || s.jk || window.JK_T(s.mode ? 'Живой камень' : 'Камень'))}</b><span>${s.consumed ? 'продан · ' : ''}${s.mode ? '<i class="tag t-' + s.mode + '">' + MODE_NAMES[s.mode] + '</i>' : esc(s.jk || '')}</span>${canPrepareForShop(s) ? '<small>' + shopStatusLabel(s) + '</small>' : ''}</div></button>`).join('');
+  const activeLabel = s => {
+    if (!s.consumed) return '';
+    const mode = linkedActivation(stones, s)?.main?.mode;
+    return '<span>активирован ·</span> ' + (Object.hasOwn(MODE_NAMES, mode) ? '<i class="tag">' + esc(MODE_NAMES[mode]) + '</i> ' : '');
+  };
+  $('grid').innerHTML = list.map(s => `<button class="card" data-id="${esc(s.id)}"><img loading="lazy" src="${esc(s.thumb || '')}" alt=""><div><b translate="no">${esc(s.name || s.jk || window.JK_T(s.mode ? 'Живой камень' : 'Камень'))}</b><span>${activeLabel(s)}${s.mode ? '<i class="tag t-' + s.mode + '">' + MODE_NAMES[s.mode] + '</i>' : esc(s.jk || '')}</span>${canPrepareForShop(s) ? '<small>' + shopStatusLabel(s) + '</small>' : ''}</div></button>`).join('');
   $('grid').querySelectorAll('.card').forEach(b => b.onclick = () => showInfo(stones.find(s => s.id === b.dataset.id)));
   renderLegacy();
 }
@@ -2929,7 +2946,8 @@ function showInfo(s) {
   const shopPhoto = availableShopPhoto(s);
   const preparation = canPrepareForShop(s) ? (shopPhoto ?
     `<div class="shot"><img src="${esc(shopPhoto)}" alt="Фото для магазина"><div><b>${shopStatusLabel(s)}</b></div></div>${s.shopPreview && !s.shopState ? '<button class="btn main" id="shopPublish">Опубликовать в магазине</button>' : ''}${s.thumb && (!s.shopPreview || s.shopPreview === s.thumb) ? '<button class="btn main" id="styleShop">Обработать фото сканера</button>' : ''}` : '') + photoPicker : '';
-  sheet(stoneCard(s, 'info', `${channelNote}${reverseButton}${preparation}${canPrepareForShop(s) && !["reserved","sold"].includes(s.shopState) ? '<button class="btn" id="shopPricesBtn">Цены в магазине</button>' : ''}<div class="rows">${contactRows(s.contacts)}</div><div class="btns"><button class="btn" id="edit">Изменить</button><button class="btn danger" id="del">Удалить</button></div>`));
+  sheet(stoneCard(s, 'info', `${channelNote}<div id="cardActiveMode"></div>${reverseButton}${preparation}${canPrepareForShop(s) && !["reserved","sold"].includes(s.shopState) ? '<button class="btn" id="shopPricesBtn">Цены в магазине</button>' : ''}<div class="rows">${contactRows(s.contacts)}</div><div class="btns"><button class="btn" id="edit">Изменить</button><button class="btn danger" id="del">Удалить</button></div>`));
+  customerAdmin.catalogMode($('cardActiveMode'), s);
   bindRows();
   if ($('shopPricesBtn')) $('shopPricesBtn').onclick = () => editShopPrices(s);
   if ($('shopPublish')) $('shopPublish').onclick = e => publishStone(s,e.currentTarget);
@@ -2976,19 +2994,12 @@ function setAddMode(mode) {   // 'cam' | 'form'
   $('shotPart').style.display = mode === 'form' && addShot ? '' : 'none';
   $('formPart').style.display = mode === 'form' ? '' : 'none';
 }
-function updateCatalogPackage() {
-  const wb = catalogChannel({ name: $('fName').value, jk: $('fJk').value }) === 'wb';
-  $('fBuy').disabled = wb;
-  if (wb) $('fBuy').value = 'love';
-}
-$('fName').addEventListener('input', updateCatalogPackage);
-$('fJk').addEventListener('input', updateCatalogPackage);
 async function openAdd(ctx = {}) {
   if (!(await ownerOk())) return;
   addCtx = ctx; addShot = null; addShot2 = null; addSide = 0; drawSide2();
   for (const id in FIELDS) $(id).value = '';
   $('fLoveTo').value = ''; $('fLoveFrom').value = ''; $('fLoveSince').value = ''; $('fLoveTone').value = 'tender';
-  $('fBuy').value = (ctx.edit && ctx.edit.buy) || 'love';
+  $('fBuy').value = activationMode(ctx.edit || {}, {});
   if (ctx.edit && ctx.edit.love) { const L = ctx.edit.love; $('fLoveTo').value = L.to || ''; $('fLoveFrom').value = L.from || ''; $('fLoveSince').value = L.since || ''; $('fLoveTone').value = L.tone || 'tender'; }
   const src = ctx.edit || ctx.legacy;
   if (src) {
@@ -2996,7 +3007,7 @@ async function openAdd(ctx = {}) {
     $('fName').value = src.name || ''; $('fJk').value = src.jk || (/JK-\d+/i.exec(c.site || '') || [''])[0].toUpperCase();
     $('fPhone').value = c.phone || ''; $('fTg').value = c.tg || ''; $('fMail').value = c.email || ''; $('fSite').value = c.site || '';
   }
-  updateCatalogPackage();
+  $('fPackage').hidden = customerAdmin.catalogMode($('fActiveMode'), ctx.edit);
   $('addTitle').textContent = ctx.edit ? 'Изменить' : ctx.legacy ? 'Переснять камень' : 'Новый камень';
   tab('add');
   if (ctx.reverse) {
@@ -3147,13 +3158,15 @@ $('btnSave').onclick = async () => {
   const contacts = {};
   for (const [id, k] of [['fPhone', 'phone'], ['fTg', 'tg'], ['fMail', 'email'], ['fSite', 'site']]) { const v = $(id).value.trim(); if (v) contacts[k] = v; }
   const jk = $('fJk').value.trim().toUpperCase();
-  const buy = catalogChannel({ name, jk }) === 'wb' ? 'love' : $('fBuy').value;
+  const buy = activationMode({ buy: $('fBuy').value }, {});
   const loveTo = $('fLoveTo').value.trim();
   const love = loveTo ? JSON.stringify({ to: loveTo, from: $('fLoveFrom').value.trim(), since: $('fLoveSince').value, tone: $('fLoveTone').value }) : '';
   veil('Сохраняю…');
   try {
     if (addCtx.edit) {
-      for (const x of [addCtx.edit, ...stones.filter(x => x.of === addCtx.edit.id && !x.mode)]) await fsPatch(COL, x.id, { name, jk, contacts: JSON.stringify(contacts), love, buy });
+      const fields = { name, jk, contacts: JSON.stringify(contacts), love };
+      if (!$('fPackage').hidden) fields.buy = buy;
+      for (const x of [addCtx.edit, ...stones.filter(x => x.of === addCtx.edit.id && !x.mode)]) await fsPatch(COL, x.id, fields);
     } else {
       if (!addShot) { toast('Сначала сними камень'); veil(); return; }
       if (stones.length) {   // do not register the same stone twice
@@ -4209,7 +4222,11 @@ async function showLive(s, scanned) {
   // a stone's mode is its tier: every cheaper mode is unlocked too (Love always includes Печенье)
   if (s.mode === 'mem') { memView(s, P); return; }
   const tier = s.mode === 'ny' ? 'luna' : s.mode, open = unlockedModes(tier), pick = ls.get('jk2_view_' + s.id);
-  const view = open.includes(pick) ? pick : tier;
+  // Keep a preferred tab within a tier. A later upgrade opens the newly granted mode.
+  const tierKey = 'jk2_view_tier_' + s.id, previous = ls.get(tierKey);
+  const view = (!previous || previous === tier) && open.includes(pick) ? pick : tier;
+  if (previous && previous !== tier) ls.set('jk2_view_' + s.id, tier);
+  if (previous !== tier) ls.set(tierKey, tier);
   const Q = Object.assign({}, P, { name: P.name || P.to || '', to: P.to || P.name || '' });
   const viewer = myUid();
   if (viewer && (viewer === p.recipient || (viewer === p.owner && !p.recipient))) {
@@ -5266,6 +5283,25 @@ async function openFishReverse() {
 }
 async function adminDeepLink() {
   const q = new URLSearchParams(location.search);
+  const edit = q.get('edit')?.trim().toUpperCase();
+  if (edit) {
+    if (!isAdmin || !(await authToken())) {
+      toast('Войди как администратор и открой ссылку ещё раз', 6000);
+      return;
+    }
+    await openCatalog();
+    if (!isAdmin || catalogCompact || !lastLoad || !$('vColl').classList.contains('on')) return;
+    const matches = stones.filter(s => !s.mode && !s.of &&
+      [s.name, s.jk].some(v => String(v || '').trim().toUpperCase() === edit));
+    if (matches.length !== 1) return toast('Выбери нужную карточку в коллекции', 6000);
+    await openAdd({ edit: matches[0] });
+    return;
+  }
+  if (q.get('view') === 'activations') {
+    if (isAdmin) await customerAdmin.openActivity();
+    else toast('Войди как администратор и открой ссылку ещё раз', 6000);
+    return;
+  }
   if (q.get('reverse') === 'fish') {
     try { await openFishReverse(); }
     catch (_) { toast('Вторая сторона недоступна. Проверь карточку в коллекции.', 5500); }
@@ -5647,6 +5683,7 @@ const customerSupport = initJadeKeySupport({
   isAdmin: () => isAdmin, fromFs, esc, toast, sheet, hideSheet
 });
 $('clientsBtn').onclick = () => customerAdmin.open();
+$('activityBtn').onclick = () => customerAdmin.openActivity();
 $('supportInboxBtn').onclick = () => customerSupport.openInbox();
 initialCatalogRole.then(() => pendingCatalog || loadStones(true)).then(async () => { adminDeepLink(); dayPill(); await accountRecovery.handleEmailReturn(); });
 window.__coi.then(() => {
