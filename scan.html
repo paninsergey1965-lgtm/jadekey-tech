@@ -507,6 +507,9 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
     'Не удалось подтвердить совпадение': ['Could not confirm a match', '无法确认匹配'],
     'Расположи камень целиком в центре, без тени и бликов.': ['Center the entire stone and avoid shadows and glare.', '将整块石头放在画面中央，避免阴影和反光。'],
     'Этот камень открывает ролик ресторана. Перейди в сканер.': ['This stone plays the restaurant video. Use the scanner.', '此石可播放餐厅视频，请使用扫描仪。'],
+    'Обратная сторона уже сохранена': ['The reverse side is already saved', '背面已保存'],
+    'Загружаю сканер для съёмки обратной стороны…': ['Loading the scanner to capture the reverse side…', '正在加载扫描仪以拍摄背面…'],
+    'Вторая сторона недоступна. Проверь карточку в коллекции.': ['Cannot add a reverse side. Check the stone in your collection.', '无法添加背面。请在收藏中检查这块石头。'],
     'Готов к проверке': ['Ready to scan', '可以扫描'],
     'Каталог · повторить': ['Catalog · retry', '目录 · 重试'],
     'Покупатель': ['Buyer', '买家'], 'Найти камень': ['Find stone', '查找石头'],
@@ -2413,9 +2416,10 @@ function showLove(s) {
 const jardin = $('jardin'), film = jardin.querySelector('video');
 // Only a matching public catalog ID can select a film. The URL parameter
 // merely delays the general model download until the first unmatched scan.
+const FISH_ID = 'SKsx7WT8wfBnEO6C8mRU';
 const restaurantFilms = new Map([
   ['9hN46rNP7D1S7PjxuXDr', { label: 'Jardin d’Ulysse', src: './video/jardin-ulysse.mp4' }],
-  ['SKsx7WT8wfBnEO6C8mRU', { label: 'Fish · Morjim Beach', src: './video/fish-morjim.mp4',
+  [FISH_ID, { label: 'Fish · Morjim Beach', src: './video/fish-morjim.mp4',
                             remote: 'https://jadekey.tech/video/fish-morjim.mp4' }]
 ]);
 function primeFilm() {
@@ -2750,6 +2754,12 @@ async function publishStone(s,button) {
 function canPrepareForShop(s) {
   return isAdmin && !s.of && !s.mode && !s.consumed && catalogChannel(s) === 'shop';
 }
+// The Fish display stone is not merchandise. Allow a second recognition
+// record without granting it any of the shop publishing or pricing controls.
+function canAddReverse(s) {
+  return isAdmin && !!s && (s.id === FISH_ID ? restaurantStone(s, s) : canPrepareForShop(s)) &&
+    !stones.some(x => x.of === s.id && !x.mode);
+}
 function shopPhotoFromFrame(source, box) {
   // Keep the photograph's pixels, orientation and lighting. Crop only with room around the stone.
   const size = Math.ceil(box ? box.side * 1.23 : Math.max(source.width, source.height));
@@ -2908,7 +2918,7 @@ function showInfo(s) {
   }
   const channel = catalogChannel(s);
   const channelNote = channel ? `<p class="sh-note">Канал продажи: ${channel === 'wb' ? 'Wildberries' : 'Магазин JADEKEY'}</p>` : '';
-  const needsReverse = canPrepareForShop(s) && !stones.some(x => x.of === s.id && !x.mode);
+  const needsReverse = canAddReverse(s);
   const reverseButton = needsReverse ? '<button class="btn" id="addReverse">Добавить обратную сторону</button>' : '';
   const photoPicker = '<label class="btn pick">Выбрать фото для магазина<input type="file" id="shopFile" accept="image/*"></label>';
   const shopPhoto = availableShopPhoto(s);
@@ -3038,12 +3048,13 @@ function reviewReverse(stone, shot) {
     const button = e.currentTarget;
     button.disabled = true;
     try {
-      if (!canPrepareForShop(stone) || !(await ownerOk())) return;
+      if (!(await ownerOk())) return;
+      if (!canAddReverse(stone)) return toast('Вторая сторона недоступна. Проверь карточку в коллекции.', 5500);
       const enc = encodePatches(shot.f);
-      const side = { name: stone.name, jk: stone.jk || '', buy: stone.buy || 'love',
-        contacts: JSON.stringify(stone.contacts || {}), love: stone.love ? JSON.stringify(stone.love) : '',
-        created: Date.now(), thumb: shot.thumb, g: f32B64(gvecOf(shot.f)), G: shot.f.G,
-        hue: shot.hue ?? 0, n: enc.n, of: stone.id };
+      const side = { name: stone.name, jk: stone.jk || '', created: Date.now(), thumb: shot.thumb,
+        g: f32B64(gvecOf(shot.f)), G: shot.f.G, hue: shot.hue ?? 0, n: enc.n, of: stone.id };
+      if (stone.id !== FISH_ID) Object.assign(side, { buy: stone.buy || 'love',
+        contacts: JSON.stringify(stone.contacts || {}), love: stone.love ? JSON.stringify(stone.love) : '' });
       const prefix = BASE.slice('https://firestore.googleapis.com/v1/'.length);
       const sideId = stone.id + '_B';
       const create = (col, data) => ({ update: { name: prefix + '/' + col + '/' + sideId, ...fsFields(data) }, currentDocument: { exists: false } });
@@ -3053,7 +3064,14 @@ function reviewReverse(stone, shot) {
           create(COL, side), create(COLP, { idx: enc.idx, p: enc.p, sc: enc.sc })
         ] }) });
       dsSave(shot.cv, { kind: 'reg', stone: stone.id, side: 'B', name: stone.name });
-      addCtx = {}; tab('coll'); await loadStones();
+      addCtx = {};
+      if (stone.id === FISH_ID) {
+        tab('scan');
+        await loadStones(true);
+        toast('Обратная сторона сохранена', 5000);
+        return;
+      }
+      tab('coll'); await loadStones();
       const saved = stones.find(x => x.id === stone.id);
       if (saved) showInfo(saved);
       toast('Обратная сторона сохранена');
@@ -5221,9 +5239,31 @@ function showLuna(s, P) {
   if (demoOk()) $('lnNext').onclick = () => { lunaShift++; showLuna(s, P); };
 }
 
-// ---------- admin: deep link from the Telegram payment message ----------
+// ---------- admin links for second-side capture and payment messages ----------
+async function openFishReverse() {
+  if (!isAdmin || !(await authToken())) return toast('Войди как администратор и открой ссылку ещё раз', 6000);
+  const stone = stones.find(s => s.id === FISH_ID);
+  if (stones.some(s => s.of === FISH_ID && !s.mode)) return toast('Обратная сторона уже сохранена', 5500);
+  if (!lastLoad || !canAddReverse(stone)) return toast('Вторая сторона недоступна. Проверь карточку в коллекции.', 5500);
+  // The compact admin catalog lacks the front photo. Load only that one
+  // for the side-by-side confirmation. Opening the link never starts a camera.
+  toast('Загружаю сканер для съёмки обратной стороны…', 4500);
+  await Promise.all([loadThumb(stone), window.__coi.then(loadModel)]);
+  if (!$('vScan').classList.contains('on') || scanning || !isAdmin) return;
+  if (!modelReady) return toast('Сканер не загрузился', 5500);
+  if (!stone.thumb || !stones.includes(stone) || !canAddReverse(stone)) {
+    return toast('Вторая сторона недоступна. Проверь карточку в коллекции.', 5500);
+  }
+  await openAdd({ reverse: stone });
+}
 async function adminDeepLink() {
-  const q = new URLSearchParams(location.search), id = q.get('am'); if (!id) return;
+  const q = new URLSearchParams(location.search);
+  if (q.get('reverse') === 'fish') {
+    try { await openFishReverse(); }
+    catch (_) { toast('Вторая сторона недоступна. Проверь карточку в коллекции.', 5500); }
+    return;
+  }
+  const id = q.get('am'); if (!id) return;
   if (!isAdmin || !(await authToken())) { toast('Войди как администратор и открой ссылку ещё раз', 6000); return; }
   if (!stones.length) await loadStones();
   const s = stones.find(x => x.id === id);
