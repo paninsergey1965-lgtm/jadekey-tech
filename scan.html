@@ -388,7 +388,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 <section class="view" id="vAdd">
   <div class="page">
     <h1 id="addTitle">Новый камень</h1>
-    <div class="sub">Одного снимка достаточно: сканер сам разворачивает камень.</div>
+    <div class="sub" id="newShotHint">Одного снимка достаточно: сканер сам разворачивает камень.</div>
     <div id="camPart">
       <div class="cambox">
         <video id="vidA" playsinline muted autoplay></video>
@@ -415,7 +415,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
       </div>
       <label class="lbl">JK-номер</label>
       <input class="fld" id="fJk" placeholder="JK-000009" autocomplete="off" autocapitalize="characters">
-      <label class="lbl">Контакты владельца</label>
+      <label class="lbl">Контакты на карточке</label>
       <input class="fld" id="fPhone" placeholder="Телефон" inputmode="tel" style="margin-bottom:8px">
       <input class="fld" id="fTg" placeholder="Telegram @username" autocapitalize="none" style="margin-bottom:8px">
       <input class="fld" id="fMail" placeholder="Email" inputmode="email" autocapitalize="none" style="margin-bottom:8px">
@@ -491,7 +491,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 <div id="toast"></div>
 <div class="veil" id="veil"><div class="ring"></div><div id="veilTxt"></div></div>
 
-<script src="./jk-english.js?v=owner-modes-20261220"></script>
+<script src="./jk-english.js?v=owner-modes-20261220b"></script>
 <script defer src="./jk-jardin.js?v=fish2"></script>
 <script>
 // ---------- language (RU / EN / ZH) ----------
@@ -884,7 +884,7 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
 </script>
 <script type="module">
 import { initJadeKeyAccounts } from './jk-accounts.js?v=owner-recovery-49';
-import { initJadeKeyAdmin, linkedActivation } from './jk-admin.js?v=owner-modes-20261220';
+import { initJadeKeyAdmin, linkedActivation } from './jk-admin.js?v=owner-modes-20261220b';
 import { initJadeKeySupport } from './jk-support.js?v=20261124-01';
 import { pipeline, RawImage, env } from './vendor/transformers.min.js';
 
@@ -3008,6 +3008,7 @@ async function openAdd(ctx = {}) {
     $('fPhone').value = c.phone || ''; $('fTg').value = c.tg || ''; $('fMail').value = c.email || ''; $('fSite').value = c.site || '';
   }
   $('fPackage').hidden = customerAdmin.catalogMode($('fActiveMode'), ctx.edit);
+  $('newShotHint').hidden = !!ctx.edit;
   $('addTitle').textContent = ctx.edit ? 'Изменить' : ctx.legacy ? 'Переснять камень' : 'Новый камень';
   tab('add');
   if (ctx.reverse) {

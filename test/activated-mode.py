@@ -78,22 +78,22 @@ async def exercise(browser, origin, legacy=False):
         await page.locator("#nColl").click()
         await page.locator("#grid [data-id=cat3]").click()
         if not legacy:
-            await expect(page.locator("#cardActiveMode button")).to_contain_text("Love")
+            await expect(page.locator("#cardActiveMode [data-live-mode]")).to_contain_text("Love")
         await page.locator("#edit").click()
         if legacy:
             await expect(page.locator("#fBuy")).to_be_disabled()
         else:
             await expect(page.locator("#fBuy")).to_be_hidden()
-            await page.locator("#fActiveMode button").click()
+            await page.locator("#fActiveMode [data-live-mode]").click()
             await expect(page.locator("#sheet .sh-name")).to_have_text("PW3")
             await page.locator("#cliMode").select_option("path")
             await page.locator("#cliModeSave").click()
-            await expect(page.locator("#fActiveMode button")).to_contain_text("Путь")
+            await expect(page.locator("#fActiveMode [data-live-mode]")).to_contain_text("Путь")
             await page.locator("#btnSave").click()
             await expect(page.locator("#grid [data-id=cat3]")).to_be_visible()
             assert len(patches) == 1 and not {"buy", "mode", "owner"}.intersection(patches[0])
             await page.locator("#grid [data-id=cat3]").click()
-            await page.locator("#cardActiveMode button").click()
+            await page.locator("#cardActiveMode [data-live-mode]").click()
             await expect(page.locator("#cliMode")).to_have_value("path")
             conflict = True
             await page.locator("#cliMode").select_option("luna")
@@ -103,7 +103,7 @@ async def exercise(browser, origin, legacy=False):
             conflict = False
             await page.locator("#cliCancelMode").click()
             await page.locator("#grid [data-id=cat30]").click()
-            await expect(page.locator("#cardActiveMode button")).to_have_count(0)
+            await expect(page.locator("#cardActiveMode [data-live-mode]")).to_have_count(0)
             await page.locator("#edit").click()
             await expect(page.locator("#fBuy")).to_be_visible()
             await expect(page.locator("#fBuy")).to_be_enabled()
@@ -116,7 +116,16 @@ async def exercise(browser, origin, legacy=False):
             assert purchase == "path"
             await page.goto(origin + "/scan.html?edit=PW3", wait_until="domcontentloaded")
             await expect(page.locator("#fName")).to_have_value("PW3")
-            await expect(page.locator("#fActiveMode button")).to_contain_text("Путь")
+            await expect(page.locator("#newShotHint")).to_be_hidden()
+            await page.locator("#fActiveMode [data-activation]").click()
+            await expect(page.locator("#jkReport")).to_contain_text("test@example.org")
+            await expect(page.locator("#jkReport")).not_to_contain_text("PW32")
+            await page.locator("#jkReload").click()
+            await expect(page.locator("#jkReport strong")).to_have_text("PW3")
+            await page.locator("#jkDone").click()
+            await expect(page.locator("#jkActivity")).to_have_count(0)
+            await expect(page.locator("#fMail")).to_have_value("")
+            await expect(page.locator("#fActiveMode [data-live-mode]")).to_contain_text("Путь")
             await expect(page.locator("#fBuy")).to_be_hidden()
             assert len(commits) == 2 and len(patches) == 1
         await page.locator("#btnCancel").click()

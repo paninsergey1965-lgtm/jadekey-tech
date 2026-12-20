@@ -191,6 +191,8 @@
     "активирован ·": "activated ·",
     "Активации": "Activations",
     "Текущий режим": "Current mode",
+    "Контакты на карточке": "Card contact details",
+    "Владелец и активация": "Owner and activation",
     "Проданные: показать": "Show sold stones",
     "Любовь · календарь": "Love calendar",
     "Клиенты": "Customers",

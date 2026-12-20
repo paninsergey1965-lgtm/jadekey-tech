@@ -338,8 +338,10 @@ export function initJadeKeyAdmin(ctx) {
     const s = group.main;
     holder.innerHTML = `<div class="lbl">Текущий режим</div>
       <div class="btns"><button type="button" class="btn main" data-live-mode>
-      <span>${ctx.esc(ctx.modeNames[s.mode])}</span> · <span>Сменить режим</span></button></div>`;
-    holder.querySelector('button').onclick = () => {
+      <span>${ctx.esc(ctx.modeNames[s.mode])}</span> · <span>Сменить режим</span></button></div>
+      <div class="btns"><button type="button" class="btn" data-activation>Владелец и активация</button></div>`;
+    holder.querySelector('[data-activation]').onclick = () => openActivity(group);
+    holder.querySelector('[data-live-mode]').onclick = () => {
       if (!ctx.isAdmin()) return;
       ctx.sheet(`<div class="sh-head"><img class="sh-thumb" src="${ctx.esc(s.thumb || '')}" alt="">
         <div><div class="sh-state">Живой камень</div>
@@ -477,7 +479,7 @@ export function initJadeKeyAdmin(ctx) {
     }
   }
 
-  async function openActivity() {
+  async function openActivity(group = null) {
     if (!ctx.isAdmin()) return;
     const en = window.JK_LANG === 'en';
     const t = (ru, eng) => en ? eng : ru;
@@ -487,7 +489,7 @@ export function initJadeKeyAdmin(ctx) {
       <button class="day-pill" id="jkDone">${t('Закрыть','Close')}</button></div>
       <div id="jkReport" aria-live="polite">${t('Загружаю сведения…', 'Loading…')}</div></section>`);
     const box = document.getElementById('jkReport');
-    document.getElementById('jkReload').onclick = openActivity;
+    document.getElementById('jkReload').onclick = () => openActivity(group);
     document.getElementById('jkDone').onclick = ctx.hideSheet;
     const [catalog, index] = await Promise.allSettled([
       reportDocs('jk2_stones', ['of','mode','owner','catalogId','name','jk','g','shopState']),
@@ -505,6 +507,22 @@ export function initJadeKeyAdmin(ctx) {
     });
     const label = s => s?.jk || s?.name || t('Без привязки к каталогу', 'No catalog match');
     const missing = contacts ? t('Нет подтверждённой почты', 'No verified email') : t('Почта недоступна', 'Email unavailable');
+    if (group) {
+      // Show a verified address privately, never inside a public contact input.
+      const item = active.find(({ main, source }) => main.id === group.main.id && source?.id === group.catalog.id);
+      if (!item) {
+        box.textContent = t('Активация изменилась. Обнови коллекцию.', 'Activation changed. Refresh the collection.');
+        return;
+      }
+      const { main, source, email } = item;
+      const date = Number.isFinite(main.time) ? stamp.format(main.time) : t('Дата неизвестна','Date unknown');
+      box.innerHTML = `<div class="row"><span><strong translate="no">${esc(label(source))}</strong>
+        <small>${t('Активация по времени Гоа','Activated in Goa time')} · ${esc(date)}</small>
+        <small>${t('Текущий режим','Current mode')} · ${esc(ctx.modeNames[main.mode] || main.mode)}</small>
+        <small>${t('Почта текущего владельца','Current owner email')}</small>
+        <b translate="no">${esc(email || missing)}</b></span></div>`;
+      return;
+    }
     box.innerHTML = `<div class="sub">${t('Активаций','Activations')} · ${active.length} &nbsp; ${t('Отмечено «Куплен»','Marked sold')} · ${sold}</div>
       <details><summary>${t('Куплены без найденной активации','Sold without a matched activation')} · ${pending.length}</summary>
       <div translate="no">${pending.map(s => esc(label(s))).join(', ') || '—'}</div></details>
