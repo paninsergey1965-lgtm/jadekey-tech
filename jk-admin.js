@@ -58,13 +58,13 @@ export function initJadeKeyAdmin(ctx) {
   const groups = () => {
     const all = ctx.getStones();
     const catalog = new Map();
-    for (const s of all.filter(s => !s.mode && !s.of && s.g)) {
-      if (!catalog.has(s.g)) catalog.set(s.g, []);
-      catalog.get(s.g).push(s);
+    for (const source of all.filter(s => !s.of && !s.mode && !s.owner)) {
+      const linked = linkedActivation(all, source);
+      if (linked?.main) catalog.set(linked.main.id, source);
     }
     return all.filter(s => s.mode && !s.of && s.owner).map(s => ({
-      main: s, sides: all.filter(b => b.of === s.id && b.mode),
-      catalog: catalog.get(s.g)?.length === 1 ? catalog.get(s.g)[0] : null
+      main: s, sides: all.filter(b => b.of === s.id),
+      catalog: catalog.get(s.id) || null
     }));
   };
   let clients = [], details = new Map(), listing = false;
@@ -72,7 +72,7 @@ export function initJadeKeyAdmin(ctx) {
   async function apiCall(method, suffix, payload, { allow404 = false, timeoutMs = 12000 } = {}) {
     if (!ctx.isAdmin()) throw new Error('Нужен вход администратора');
     const token = await ctx.getAdminToken();
-    if (!token) throw new Error('Сессия администратора истекла');
+    if (!ctx.isAdmin() || !token) throw new Error('Сессия администратора истекла');
     const url = `${api}${suffix}${suffix.includes('?') ? '&' : '?'}key=${encodeURIComponent(ctx.firebaseKey)}`;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -107,7 +107,8 @@ export function initJadeKeyAdmin(ctx) {
       for (const d of data.documents || []) result.push({ uid: d.name.split('/').pop(), ...ctx.fromFs(d.fields) });
       page = data.nextPageToken || '';
     } while (page);
-    clients = result.filter(c => c.verified === true);
+    if (!ctx.isAdmin()) return;
+    clients = result.filter(c => c.verified === true && c.owner === c.uid);
   }
 
   async function readName(s) {
@@ -119,6 +120,7 @@ export function initJadeKeyAdmin(ctx) {
       const profile = JSON.parse(privateDoc.profile || '{}');
       name = profile.name || profile.to || '';
     } catch (_) { name = s.name && s.name !== 'Живой камень' ? s.name : ''; }
+    if (!ctx.isAdmin()) return '';
     details.set(s.id, name);
     return name;
   }
@@ -145,7 +147,7 @@ export function initJadeKeyAdmin(ctx) {
       // An unlinked owner has no email. Names come from private records,
       // never from the public scanner index.
       for (const g of groups()) await readName(g.main);
-      render();
+      if (ctx.isAdmin()) render();
     } catch (e) {
       ctx.sheet(`<div class="sh-name">Клиенты</div><p class="sub">${ctx.esc(e.message)}</p><button class="btn" id="cliRetry">Повторить</button>`);
       document.getElementById('cliRetry').onclick = () => { listing = false; open(); };
@@ -160,6 +162,7 @@ export function initJadeKeyAdmin(ctx) {
   };
 
   function render(query = '') {
+    if (!ctx.isAdmin()) return;
     const all = rows();
     const clientRow = c => {
       const name = c.email || c.stones.map(g => details.get(g.main.id)).find(Boolean) || 'Без привязанной почты';
@@ -193,6 +196,7 @@ export function initJadeKeyAdmin(ctx) {
   }
 
   function openClient(uid, query = '') {
+    if (!ctx.isAdmin()) return;
     const c = rows().find(x => x.uid === uid);
     if (!c) return;
     ctx.sheet(`<div class="sh-head"><div><div class="sh-state">Клиент</div><div class="sh-name">${ctx.esc(c.email || 'Без почты')}</div></div></div>
@@ -214,8 +218,8 @@ export function initJadeKeyAdmin(ctx) {
     await apiCall('POST', ':commit', { writes });
     // The private profile survives mode changes and ownership corrections.
     // Do not replace its actual name with the generic public stone name.
-    if (event === 'reset') details.delete(stone);
-    if (refresh) {
+    if (event === 'reset' || event === 'profile') details.delete(stone);
+    if (refresh && ctx.isAdmin()) {
       await ctx.loadStones();
       await loadClients();
     }
@@ -226,12 +230,13 @@ export function initJadeKeyAdmin(ctx) {
       updateMask: { fieldPaths: Object.keys(patch) },
       currentDocument: updateTime ? { updateTime } : { exists: true } };
   }
-  function deleteWrite(collection, id, requireExists = false) {
+  function deleteWrite(collection, id, requireExists = false, updateTime = '') {
     const write = { delete: `${root}/${collection}/${id}` };
     // Auxiliary private/patch documents may already be missing. Requiring
     // each to exist would reject the *entire* atomic reset, including the
     // live stone. Only the main activation must still exist.
-    if (requireExists) write.currentDocument = { exists: true };
+    if (updateTime) write.currentDocument = { updateTime };
+    else if (requireExists) write.currentDocument = { exists: true };
     return write;
   }
 
@@ -267,12 +272,13 @@ export function initJadeKeyAdmin(ctx) {
     }
 
     const writes = fresh.map(x => updateWrite('jk2_stones', x.id, { owner: toUid }, x.updateTime));
+    writes.push(verify('jk2_stones', group.catalog));
     writes.push(updateWrite('jk2_private', group.main.id, {
       owner: toUid, recipient: '', claim: crypto.randomUUID().replace(/-/g, ''),
       claimTry: '', share: false
     }, privateDoc.updateTime));
     await commit(writes, 'transfer', group.main.id, fromUid, toUid,
-      `catalog=${group.catalog.id}; target=${targetEmail}`, false);
+      `catalog=${group.catalog.id}`, false);
     // A subsequent collection reload may hang on mobile. The atomic server
     // commit itself is already the confirmation; avoid letting UI appear stuck.
     let timer;
@@ -285,8 +291,109 @@ export function initJadeKeyAdmin(ctx) {
     } finally { clearTimeout(timer); }
   }
 
+  // Every edit uses document versions and the existing admin-only audit collection.
+  function verify(collection, doc) {
+    if (!doc?.id || !doc.updateTime) throw new Error('Обнови коллекцию');
+    return { verify: `${root}/${collection}/${doc.id}`, currentDocument: { updateTime: doc.updateTime } };
+  }
+  function checkedGroup(s) {
+    if (!ctx.isAdmin()) throw new Error('Нужен вход администратора');
+    const g = groups().find(x => x.main.id === s.id);
+    if (!g || !s.updateTime || !s.owner || s.updateTime !== g.main.updateTime ||
+        [g.main, ...g.sides].some(x => !x.updateTime || x.owner !== s.owner || x.mode !== s.mode)) {
+      throw new Error('Камень изменился. Обнови коллекцию');
+    }
+    return [g.main, ...g.sides];
+  }
+  async function readProfile(s) {
+    checkedGroup(s);
+    const d = await apiCall('GET', '/jk2_private/' + encodeURIComponent(s.id) + '?mask.fieldPaths=owner&mask.fieldPaths=profile');
+    const val = ctx.fromFs(d.fields);
+    if (!ctx.isAdmin() || !d.updateTime || val.owner !== s.owner) throw new Error('Проверь владельца камня');
+    const profile = JSON.parse(val.profile || '{}');
+    if (!profile || typeof profile !== 'object' || Array.isArray(profile)) throw new Error('Проверь данные профиля');
+    return { profile, updateTime: d.updateTime };
+  }
+  async function saveProfile(s, mode, profile, version) {
+    if (!version || !Object.hasOwn(ctx.modeNames, mode)) throw new Error('Проверь режим');
+    const writes = checkedGroup(s).map(x => updateWrite('jk2_stones', x.id, { mode }, x.updateTime));
+    writes.push(updateWrite('jk2_private',s.id,{ profile:JSON.stringify(profile) },version));
+    await commit(writes,'profile',s.id,s.owner,s.owner,`${s.mode} -> ${mode}`,false);
+    await ctx.loadStones();
+    ctx.refreshEditor();
+  }
+  async function editRecord(source, fields, legacy = false) {
+    if (!source?.updateTime || source.of || source.mode || source.owner) throw new Error('Проверь исходную карточку');
+    const docs = legacy ? [source] : [source, ...ctx.getStones().filter(x => x.of === source.id)];
+    if (docs.some(d => !d.updateTime || d.mode || d.owner)) throw new Error('Стороны камня изменились');
+    if (!legacy && linkedActivation(ctx.getStones(),source) && Object.hasOwn(fields,'buy')) {
+      throw new Error('У этого камня уже есть активация. Обнови коллекцию');
+    }
+    const writes = docs.map(x => updateWrite(legacy ? 'stones' : 'jk2_stones',x.id,fields,x.updateTime));
+    await commit(writes,legacy ? 'archive-edit' : 'card-edit',source.id,'','',Object.keys(fields).join(','),false);
+  }
+  function manageButton() {
+    return '<div class="btns"><button type="button" class="btn" data-manage>Управление камнем</button></div>';
+  }
+  function bindManage(el, id) {
+    const button = el.querySelector('[data-manage]');
+    if (!button) return;
+    button.onclick = async () => {
+      if (!ctx.isAdmin() || button.disabled) return;
+      button.disabled = true;
+      const group = groups().find(g => g.main.id === id);
+      try {
+        if (!group) throw new Error('Обнови коллекцию');
+        checkedGroup(group.main);
+        await Promise.all([loadClients(),readName(group.main)]);
+        if (!button.isConnected || !ctx.isAdmin() || !button.closest('.on')) return;
+        checkedGroup(group.main);
+        openStone(group,group.main.owner,'',true);
+      } catch (e) { ctx.toast('Не удалось открыть управление. ' + e.message, 6000); }
+      finally { button.disabled = false; }
+    };
+  }
+  async function recoverCatalog(group, button) {
+    const s = group.main;
+    const name = prompt('Название новой карточки. Сохранится текущий режим и привязка владельца.',s.jk || '')?.trim();
+    if (!name || !ctx.isAdmin() || button.disabled) return;
+    button.disabled = true;
+    let committed = false;
+    try {
+      const docs = checkedGroup(s);
+      if (group.catalog || s.catalogId || !s.g || ctx.getStones().some(x => !x.mode && docs.some(d => x.g && d.g === x.g))) {
+        throw new Error('Есть связь с другой карточкой. Проверь исходный камень');
+      }
+      const catalogId = 'restored_' + s.id;
+      const writes = [updateWrite('jk2_stones',s.id,{catalogId},s.updateTime)];
+      const create = (collection,id,fields) => ({ update: { name: `${root}/${collection}/${id}`, ...asDocument(fields) }, currentDocument: { exists:false } });
+      for (const d of docs) {
+        const patch = await apiCall('GET','/jk2_patches/' + encodeURIComponent(d.id) + '?mask.fieldPaths=idx&mask.fieldPaths=p&mask.fieldPaths=sc');
+        const { idx, p, sc } = ctx.fromFs(patch.fields);
+        if (!d.g || !d.thumb || !idx || !p || !sc || !patch.updateTime) throw new Error('Не все данные распознавания доступны');
+        const id = 'restored_' + d.id;
+        if (d.of) writes.push(verify('jk2_stones',d));
+        writes.push(verify('jk2_patches',{id:d.id,updateTime:patch.updateTime}));
+        const fields = { name, created:Date.now(), thumb:d.thumb, g:d.g, of:d.of ? catalogId : '' };
+        for (const k of ['G','hue','n']) if (d[k] != null) fields[k]=d[k];
+        // The original purchase is unknown. Don't manufacture a sales record.
+        writes.push(create('jk2_stones',id,fields),create('jk2_patches',id,{idx,p,sc}));
+      }
+      if (!button.isConnected || !button.closest('.on')) return;
+      await commit(writes,'recover-catalog',s.id,s.owner,s.owner,catalogId,false);
+      committed = true;
+      await ctx.loadStones();
+      if (!ctx.isAdmin()) return;
+      const source = ctx.getStones().find(x => x.id === catalogId);
+      if (source) { ctx.hideSheet(); ctx.editCatalog(source); }
+      ctx.toast('Карточка создана. Активация сохранена');
+    } catch (e) { ctx.toast(committed ? 'Карточка создана. Обнови коллекцию' : 'Проверь коллекцию. ' + e.message,6500); }
+    finally { button.disabled = false; }
+  }
+
+
   function modeFields(s) {
-    const options = Object.entries(ctx.modeNames).filter(([k]) => k !== 'mem');
+    const options = Object.entries(ctx.modeNames);
     return `<label class="lbl" for="cliMode">Режим</label><select class="fld" id="cliMode">${options.map(([m, label]) =>
       `<option value="${ctx.esc(m)}" ${m === s.mode ? 'selected' : ''}>${ctx.esc(label)}</option>`).join('')}</select>
       <div class="btns"><button class="btn main" id="cliModeSave">Сохранить режим</button></div>`;
@@ -294,10 +401,16 @@ export function initJadeKeyAdmin(ctx) {
 
   function bindMode(group, done) {
     const s = group.main, button = document.getElementById('cliModeSave');
+    const select = document.getElementById('cliMode');
+    select.onchange = () => {
+      button.textContent = select.value === 'mem' ? 'Заполнить данные для «Памяти»' : 'Сохранить режим';
+    };
+    select.onchange();
     button.onclick = async () => {
       if (!ctx.isAdmin() || button.disabled) return;
       const mode = document.getElementById('cliMode').value;
-      if (!Object.hasOwn(ctx.modeNames, mode) || mode === 'mem') return;
+      if (!Object.hasOwn(ctx.modeNames, mode)) return;
+      if (mode === 'mem') return ctx.editProfile(s, { m: mode });
       if (mode === s.mode) return ctx.toast('Режим не изменился');
       const docs = [s, ...group.sides];
       if (!s.owner || docs.some(d => !d.updateTime || d.mode !== s.mode || d.owner !== s.owner)) {
@@ -340,6 +453,8 @@ export function initJadeKeyAdmin(ctx) {
       <div class="btns"><button type="button" class="btn main" data-live-mode>
       <span>${ctx.esc(ctx.modeNames[s.mode])}</span> · <span>Сменить режим</span></button></div>
       <div class="btns"><button type="button" class="btn" data-activation>Владелец и активация</button></div>`;
+    holder.insertAdjacentHTML('beforeend', manageButton());
+    bindManage(holder, s.id);
     holder.querySelector('[data-activation]').onclick = () => openActivity(group);
     holder.querySelector('[data-live-mode]').onclick = () => {
       if (!ctx.isAdmin()) return;
@@ -357,24 +472,32 @@ export function initJadeKeyAdmin(ctx) {
     return true;
   }
 
-  function openStone(group, uid, query = '') {
-    if (!group) return;
+  function openStone(group, uid, query = '', direct = false) {
+    if (!ctx.isAdmin() || !group) return;
     const s = group.main;
     const targets = clients.filter(c => c.uid !== uid && c.verified === true && c.email)
       .sort((a, b) => a.email.localeCompare(b.email));
     ctx.sheet(`<div class="sh-head"><div><div class="sh-state">Камень клиента</div><div class="sh-name">${ctx.esc(details.get(s.id) || 'Живой камень')}</div></div></div>
       <p class="sub">${ctx.esc(group.catalog?.jk || group.catalog?.name || s.id)} · ${group.sides.length + 1} сторон(ы)</p>
+      <p class="sh-note" translate="no">${ctx.esc(clients.find(c => c.uid === uid)?.email || 'Нет подтверждённой почты')}</p>
       ${modeFields(s)}
-      ${targets.length ? `<div class="rows"><label class="lbl" for="cliTransferTo">Передать другому подтверждённому клиенту</label>
+      <div class="btns"><button class="btn" id="jkProfile">Данные режима</button></div>
+      ${group.catalog ? '<div class="btns"><button class="btn" id="jkContent">Ролик и карточка</button></div>'
+        : '<p class="sub">Нет исходной карточки. Её можно создать из сохранённого рисунка, без камеры.</p><button class="btn" id="jkRecover">Создать карточку</button>'}
+      ${group.catalog && targets.length ? `<div class="rows"><label class="lbl" for="cliTransferTo">Передать другому подтверждённому клиенту</label>
         <select class="fld" id="cliTransferTo"><option value="">Выбери почту нового владельца</option>${targets.map(c => `<option value="${ctx.esc(c.uid)}">${ctx.esc(c.email)}</option>`).join('')}</select>
         <p class="sub">Передаются все стороны и текущий профиль с личными данными. Старые подарочные ссылки отключаются. Передавай только с согласия владельца.</p>
         <button class="btn" id="cliTransfer">Передать камень</button><p class="sub" id="cliTransferStatus" role="status"></p></div>` : ''}
-      <div class="rows"><button class="row" id="cliReset"><span><b>Сбросить активацию</b><small>Личные данные удалятся, исходный камень и отпечаток останутся</small></span></button></div>
+      <div class="rows" ${group.catalog ? '' : 'hidden'}><button class="row" id="cliReset"><span><b>Сбросить активацию</b><small>Личные данные удалятся, исходный камень и отпечаток останутся</small></span></button></div>
       <p class="sub" id="cliResetStatus" role="status" style="display:none"></p>
       <button class="btn" id="cliStoneBack">Назад</button>`);
-    document.getElementById('cliStoneBack').onclick = () => openClient(uid, query);
-    bindMode(group, () => openClient(uid, query));
-    if (targets.length) document.getElementById('cliTransfer').onclick = async () => {
+    const back = () => direct ? ctx.hideSheet() : openClient(uid, query);
+    document.getElementById('cliStoneBack').onclick = back;
+    document.getElementById('jkProfile').onclick = () => ctx.editProfile(s);
+    if (group.catalog) document.getElementById('jkContent').onclick = () => ctx.editCatalog(group.catalog);
+    else document.getElementById('jkRecover').onclick = e => recoverCatalog(group, e.currentTarget);
+    bindMode(group, () => { ctx.refreshEditor(); back(); });
+    if (group.catalog && targets.length) document.getElementById('cliTransfer').onclick = async () => {
       const targetUid = document.getElementById('cliTransferTo').value;
       const target = targets.find(c => c.uid === targetUid);
       if (!target) return ctx.toast('Выбери подтверждённую почту получателя');
@@ -386,7 +509,9 @@ export function initJadeKeyAdmin(ctx) {
       try {
         const refreshed = await transferStone(group, uid, targetUid, target.email);
         ctx.toast('Камень передан клиенту ' + target.email);
-        if (refreshed) openClient(targetUid, query);
+        if (!ctx.isAdmin()) return;
+        if (refreshed && direct) { ctx.refreshEditor(); ctx.hideSheet(); }
+        else if (refreshed) openClient(targetUid, query);
         else status.textContent = 'Передача подтверждена базой. Список ещё не обновился — обнови страницу.';
       } catch (e) {
         status.textContent = 'Не удалось подтвердить передачу: ' + e.message + '. Не повторяй без обновления списка.';
@@ -406,12 +531,17 @@ export function initJadeKeyAdmin(ctx) {
       status.style.display = '';
       status.textContent = 'Отправляю сброс на сервер…';
 
-      const writes = [deleteWrite('jk2_private', s.id)];
-      for (const x of [s, ...group.sides]) writes.push(deleteWrite('jk2_patches', x.id));
-      for (const x of group.sides) writes.push(deleteWrite('jk2_stones', x.id));
-      writes.push(deleteWrite('jk2_stones', s.id, true));
       let commitError = null;
       try {
+        const docs = checkedGroup(s);
+        const priv = await apiCall('GET', '/jk2_private/' + encodeURIComponent(s.id) + '?mask.fieldPaths=owner', undefined, { allow404: true });
+        if (priv && (ctx.fromFs(priv.fields).owner !== uid || !priv.updateTime)) throw new Error('Сменился владелец');
+        const writes = [verify('jk2_stones', group.catalog)];
+        if (priv) writes.push(deleteWrite('jk2_private', s.id, true, priv.updateTime));
+        else writes.push({ verify: root + '/jk2_private/' + s.id, currentDocument: { exists: false } });
+        for (const x of docs) {
+          writes.push(deleteWrite('jk2_patches', x.id), deleteWrite('jk2_stones', x.id, true, x.updateTime));
+        }
         // The Firestore commit includes one audit entry and is atomic.
         // Do not wait for a full collection reload to confirm deletion.
         await commit(writes, 'reset', s.id, uid, '', `catalog=${group.catalog.id}; jk=${exact}`, false);
@@ -449,7 +579,8 @@ export function initJadeKeyAdmin(ctx) {
           new Promise(resolve => { timer = setTimeout(() => resolve(false), ctx.resetRefreshTimeoutMs ?? 8000); })
         ]);
         if (refreshed && !ctx.getStones().some(x => x.id === s.id)) {
-          openClient(uid, query);
+          if (!ctx.isAdmin()) return;
+          if (direct) ctx.closeEditor(); else openClient(uid, query);
         } else {
           status.textContent = 'Активация сброшена в базе. Список пока не обновился — обнови страницу.';
         }
@@ -546,5 +677,6 @@ export function initJadeKeyAdmin(ctx) {
     renderList('');
   }
 
-  return { open, catalogMode, openActivity };
+  return { open, catalogMode, openActivity, manageButton, bindManage, readProfile, saveProfile, editRecord,
+    clear() { clients = []; details.clear(); } };
 }

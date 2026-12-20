@@ -25,7 +25,7 @@ async def exercise(browser, origin):
         if url.hostname == '127.0.0.1' or url.scheme in ('blob', 'data'):
             return await route.continue_()
         if url.hostname == 'securetoken.googleapis.com':
-            return await route.fulfill(json={'id_token':'fixture', 'expires_in':'3600'})
+            return await route.fulfill(json={'id_token':'fixture', 'user_id':'Tr0dEgYZr0RljJP81rY8ELsTTUq2', 'expires_in':'3600'})
         if url.hostname == 'firestore.googleapis.com':
             if req.method == 'GET' and url.path.endswith('/jk2_stones'):
                 compact = 'mask.fieldPaths' in parse_qs(url.query)

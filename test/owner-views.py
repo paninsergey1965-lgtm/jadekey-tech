@@ -67,7 +67,7 @@ async def exercise(browser, origin, native):
             if refresh.startswith("admin"):
                 await auth.wait()
             uid = refresh.split("-")[0]
-            return await send(dict(id_token=uid, refresh_token=refresh, user_id=uid, expires_in="3600"))
+            return await send(dict(id_token=uid, refresh_token=refresh, user_id='Tr0dEgYZr0RljJP81rY8ELsTTUq2' if uid=='admin' else uid, expires_in="3600"))
         if url.hostname == "identitytoolkit.googleapis.com":
             if path.endswith(":lookup"):
                 return await send({"users":[{"localId":"owner", "email":"tester@example.com", "emailVerified":True}]})

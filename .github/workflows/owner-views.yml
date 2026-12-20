@@ -6,6 +6,7 @@ on:
       - jk-accounts.js
       - jk-admin.js
       - test/activated-mode.py
+      - test/owner-controls.py
       - test/owner-views.py
       - .github/workflows/owner-views.yml
 permissions:
@@ -26,7 +27,9 @@ jobs:
             /shop/prices.js
             /test/owner-views.py
             /test/activated-mode.py
+            /test/owner-controls.py
       - run: python -m pip install playwright==1.56.0
       - run: python -m playwright install --with-deps webkit
       - run: python test/owner-views.py
       - run: python test/activated-mode.py
+      - run: python test/owner-controls.py

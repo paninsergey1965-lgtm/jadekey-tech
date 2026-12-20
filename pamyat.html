@@ -287,7 +287,8 @@ function show(e) {
   $('f').style.display = 'none'; $('mem').style.display = 'block'; if (e) window.scrollTo(0, 0);
 }
 $('f').onsubmit = e => { VIEW = null; show(e); };
-(() => { const q = new URLSearchParams(location.search); if (q.get('embed') !== '1') return;
+(() => { const links = new URLSearchParams(location.search); if (links.get('embed') !== '1') return;
+  const q = location.hash ? new URLSearchParams(location.hash.slice(1)) : links;
   document.body.classList.add('embed');
   const set = (id, k) => { if (q.get(k)) $(id).value = q.get(k); };
   set('nm', 'nm'); set('sx', 'sx'); set('bd', 'bd'); set('dd', 'dd'); set('an', 'an');

@@ -196,6 +196,11 @@ input,textarea{-webkit-user-select:text;user-select:text}
 .verdict.ok{display:block;background:#3fd8a222;color:#7ff0c4}
 .verdict.no{display:block;background:#ff7a6622;color:#ffb3a6}
 .seg{display:flex;gap:6px}
+#amMode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+#fActiveMode .btns + .btns,#cardActiveMode .btns + .btns{margin-top:8px}
+#superRole{margin:0 0 10px;color:var(--jade)}
+#filmControls .sub,#archiveVideo .sub{margin-top:10px}
+#sheet [hidden]{display:none!important}
 .seg button{flex:1;padding:11px 6px;border-radius:12px;border:1px solid var(--line);font-size:14px;font-weight:600;color:var(--mute)}
 .seg button.on{border-color:var(--jade);color:var(--jade)}
 .lvlink{background:var(--panel);border:1px dashed var(--line);border-radius:12px;padding:12px;font-size:13px;word-break:break-all;margin:12px 0 0}
@@ -374,8 +379,10 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 <section class="view" id="vColl">
   <div class="page">
     <h1>Коллекция</h1>
+    <div class="sh-state" id="superRole">Суперадминистратор</div>
     <button class="btn main" id="novPhotos" style="display:none">Опубликовать партию L10–L25</button><div class="sub" id="collSub">Загружаю…</div>
     <button class="day-pill" id="dsBtn" type="button" style="margin:6px 0 12px;display:inline-block">Датасет: подключить</button> <button class="day-pill" id="soldBtn" type="button" style="margin:6px 0 12px;display:inline-block">Исходные карточки: показать</button> <button class="day-pill" id="loveCalendarAdmin" type="button" style="display:none">Любовь · календарь</button> <button class="day-pill" id="activityBtn" type="button" style="margin:6px 0 12px;display:none">Активации</button> <button class="day-pill" id="clientsBtn" type="button" style="margin:6px 0 12px;display:none">Клиенты</button> <button class="day-pill" id="supportInboxBtn" type="button" style="margin:6px 0 12px;display:none">Чаты</button>
+    <button class="day-pill" id="noCard" type="button" style="display:none;margin:0 0 12px" aria-pressed="false">Без карточки</button>
     <input class="search" id="search" placeholder="Поиск по названию или JK-номеру" autocomplete="off">
     <div class="grid" id="grid"></div>
     <div class="h2" id="legacyTitle">Старый каталог</div>
@@ -411,8 +418,9 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
       <div id="fActiveMode"></div>
       <div id="fPackage">
       <label class="lbl" for="fBuy">Режим, который купили</label>
-      <select class="fld" id="fBuy"><option value="fc">Печенье</option><option value="love" selected>Love + Печенье</option><option value="luna">Луна</option><option value="tal">Талисман</option><option value="path">Путь</option></select>
+      <select class="fld" id="fBuy"><option value="fc">Печенье</option><option value="love" selected>Love + Печенье</option><option value="luna">Луна</option><option value="tal">Талисман</option><option value="path">Путь</option><option value="mem">Память</option></select>
       </div>
+      <div id="filmControls"></div>
       <label class="lbl">JK-номер</label>
       <input class="fld" id="fJk" placeholder="JK-000009" autocomplete="off" autocapitalize="characters">
       <label class="lbl">Контакты на карточке</label>
@@ -491,7 +499,7 @@ select.fld{-webkit-appearance:none;appearance:none;background-image:linear-gradi
 <div id="toast"></div>
 <div class="veil" id="veil"><div class="ring"></div><div id="veilTxt"></div></div>
 
-<script src="./jk-english.js?v=owner-modes-20261220b"></script>
+<script src="./jk-english.js?v=owner-all-20261220c"></script>
 <script defer src="./jk-jardin.js?v=fish2"></script>
 <script>
 // ---------- language (RU / EN / ZH) ----------
@@ -884,7 +892,7 @@ return new kd(this.curr.time,a,b)};$jscomp.global.Object.defineProperties(H.prot
 </script>
 <script type="module">
 import { initJadeKeyAccounts } from './jk-accounts.js?v=owner-recovery-49';
-import { initJadeKeyAdmin, linkedActivation } from './jk-admin.js?v=owner-modes-20261220b';
+import { initJadeKeyAdmin, linkedActivation } from './jk-admin.js?v=owner-all-20261220c';
 import { initJadeKeySupport } from './jk-support.js?v=20261124-01';
 import { pipeline, RawImage, env } from './vendor/transformers.min.js';
 
@@ -1542,6 +1550,8 @@ async function fsList(col, mask = [], signal) {
 }
 // ---------- admin (Firebase Auth, only the owner account can write) ----------
 const ADMIN_EMAIL = 'jadekey1965@gmail.com';
+// This is the same Firebase user as isAdmin() in the production rules.
+const ADMIN_UID = 'Tr0dEgYZr0RljJP81rY8ELsTTUq2';
 const AUTH = { id: null, exp: 0 };
 async function authToken() {
   let rt = null; try { rt = localStorage.getItem('jk2_rt'); } catch (e) {}
@@ -1554,6 +1564,10 @@ async function authToken() {
       try { localStorage.removeItem('jk2_rt'); localStorage.removeItem('jk2_buyer_preview'); } catch (e) {}
       setAdmin(false);
     }
+    return null;
+  }
+  if (j.user_id !== ADMIN_UID || localStorage.getItem('jk2_rt') !== rt) {
+    if (j.user_id !== ADMIN_UID) { AUTH.id = null; setAdmin(false); }
     return null;
   }
   AUTH.id = j.id_token; AUTH.exp = Date.now() + (Number(j.expires_in || 3600) - 120) * 1000;
@@ -1570,6 +1584,7 @@ async function adminLogin() {
     const r = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FS.key}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: ADMIN_EMAIL, password: pw, returnSecureToken: true }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.idToken) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status));
+    if (j.localId !== ADMIN_UID || (j.email || '').toLowerCase() !== ADMIN_EMAIL) throw new Error('Только для владельца JadeKey');
     AUTH.id = j.idToken; AUTH.exp = Date.now() + (Number(j.expiresIn || 3600) - 120) * 1000;
     try { localStorage.setItem('jk2_rt', j.refreshToken); } catch (e) {}
     try { localStorage.removeItem('jk2_buyer_preview'); } catch (e) {}
@@ -1611,6 +1626,17 @@ function setAdmin(on) {
     catalogCompact = false;
     $('grid').replaceChildren();
     showReadiness();
+  }
+  if (isAdmin && !on) {
+    customerAdmin.clear(); noCardOnly = false;
+    $('noCard').style.display = 'none';
+    $('search').value = '';
+    hideSheet(); $('sheet').replaceChildren();
+    $('fActiveMode').replaceChildren();
+    $('formPart').querySelectorAll('input').forEach(el => { el.value = ''; });
+    addCtx = {};
+    legacy = []; legacyLoaded = false; $('legacyGrid').replaceChildren();
+    if ($('vAdd').classList.contains('on') || $('vColl').classList.contains('on')) tab('scan');
   }
   isAdmin = !!on;
   document.body.classList.toggle('admin-view',isAdmin);
@@ -1656,7 +1682,7 @@ function catalogChannel(stone) {
 function activationMode(stone, side) {
   const purchased = stone.buy || side.buy || 'love';
   const mode = purchased === 'ny' ? 'luna' : purchased;
-  return Object.hasOwn(LIVE_MODES, mode) ? mode : 'love';
+  return Object.hasOwn(MODE_NAMES, mode) ? mode : 'love';
 }
 function prepStone(s) { s.gv = s.g ? b64F32(s.g) : null; try { s.love = s.love ? JSON.parse(s.love) : null; } catch (e) { s.love = null; } s.contacts = (() => { try { return JSON.parse(s.contacts || '{}'); } catch (e) { return {}; } })(); return s; }
 let lastLoad = 0;
@@ -1738,7 +1764,7 @@ function loadStones(compact = false) {
 }
 async function fetchStones(request, compact, signal) {
   try {
-    const scanFields = ['mode','owner','of','created','thumb','g','G','hue','n','jk','buy','catalogId','shopState','shopPrice','price','hidden'];
+    const scanFields = ['mode','owner','of','created','filmPath','thumb','g','G','hue','n','jk','buy','catalogId','shopState','shopPrice','price','hidden'];
     const fields = compact ? scanFields.filter(k => k !== 'thumb') : isAdmin ? [] : scanFields;
     if (compact && isAdmin) fields.push('name', 'contacts', 'love');
     const list = await fsList(COL, fields, signal);
@@ -1797,7 +1823,9 @@ async function loadLegacyStones() {
   try {
     // The older stones have large feature arrays. Read only the fields needed
     // for a safe, read-only archive; never rewrite or mix them into scan matching.
-    legacy = (await fsList(COL_OLD, ['name', 'coverImage', 'createdAt', 'shotsCount']))
+    const archiveRows = await fsList(COL_OLD, ['name', 'coverImage', 'createdAt', 'shotsCount','buy','filmPath']);
+    if (!isAdmin) return;
+    legacy = archiveRows
       .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
     legacyLoaded = true;
   } catch (e) { legacyError = e.message || 'Неизвестная ошибка'; }
@@ -2445,7 +2473,73 @@ function primeFilm() {
     film.play()?.catch(() => {});
   }
 }
-function showFilm(venue) {
+// Only serve public MP4 files from our own video directory. Use the registered
+// catalog record for this setting, never a mutable customer profile or label.
+const filmLibrary = {
+  'birkin.mp4':'Birkin', 'jardin-ulysse.mp4':'Jardin d’Ulysse',
+  'fish-morjim.mp4':'Fish · Morjim Beach', 'jadekey-gift.mp4':'JadeKey Gift'
+};
+function publicFilm(value) {
+  const file = String(value || '').trim().replace(/^https:\/\/jadekey\.tech\/video\//,'').replace(/^\.?\/?video\//,'');
+  if (!/^[a-z0-9][a-z0-9_.-]{0,126}\.mp4$/i.test(file)) return null;
+  const src = 'https://jadekey.tech/video/' + file;
+  return { file, label:filmLibrary[file] || 'JadeKey', src, remote:src };
+}
+function selectedFilm(source) {
+  if (!source || source.owner || source.mode || source.of || source.hidden || (source.shopState && source.shopState !== 'sold')) return null;
+  if (source.filmPath) return publicFilm(source.filmPath);
+  if (source.consumed || source.shopState) return null;
+  return catalogFilms.get(source.id);
+}
+function readFilm(el) {
+  const choice = el.querySelector('[data-film]').value;
+  if (choice !== 'other') return choice;
+  const media = publicFilm(el.querySelector('[data-video-url]').value);
+  if (!media) throw new Error('Нужна ссылка https://jadekey.tech/video/имя.mp4 с латинским именем файла');
+  return media.file;
+}
+function filmForm(el, source) {
+  const value = source.filmPath || '';
+  const preset = catalogFilms.get(source.id);
+  const custom = !!value && value !== '-' && !Object.hasOwn(filmLibrary,value);
+  el.innerHTML = `<label class="lbl">Ролик при сканировании</label>
+    <select class="fld" aria-label="Ролик при сканировании" data-film>
+    <option value="">${preset ? 'По умолчанию · ' + esc(preset.label) : 'Без ролика'}</option>
+    ${preset || value === '-' ? '<option value="-">Выключить ролик</option>' : ''}
+    ${Object.entries(filmLibrary).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}
+    <option value="other">Другой MP4 на jadekey.tech</option></select>
+    <input class="fld" data-video-url type="url" placeholder="https://jadekey.tech/video/film.mp4" aria-label="Адрес ролика">
+    <div class="btns"><button type="button" class="btn" data-film-preview>Посмотреть ролик</button></div>
+    <p class="sub" data-film-note>После закрытия ролика откроется камень. В магазине ролик доступен после оплаты.</p>`;
+  const choice = el.querySelector('[data-film]'), input = el.querySelector('[data-video-url]'), preview = el.querySelector('[data-film-preview]');
+  choice.value = custom ? 'other' : value;
+  if (custom) input.value = publicFilm(value)?.src || '';
+  const render = () => {
+    input.hidden = choice.value !== 'other';
+    input.style.display = input.hidden ? 'none' : '';
+    const off = choice.value === '-' || (!choice.value && !preset);
+    preview.parentNode.style.display = off ? 'none' : '';
+    el.querySelector('[data-film-note]').style.display = off || !choice.value ? 'none' : '';
+  };
+  choice.onchange = render;
+  preview.onclick = () => {
+    if (!isAdmin) return;
+    try {
+      const key = readFilm(el), film = key ? publicFilm(key) : preset;
+      if (film) showFilm(film);
+    } catch (e) { toast(e.message); }
+  };
+  render();
+}
+function filmForScan(stone,side) {
+  if (!stone || !side || stone.hidden || side.hidden || (side.of || side.id) !== stone.id) return null;
+  if (!stone.mode) return isFilmStone(stone,side) ? selectedFilm(stone) : null;
+  const source = stones.find(x => !x.mode && !x.of && x.filmPath &&
+    (stone.catalogId ? x.id === stone.catalogId : x.g && x.g === stone.g));
+  return source && linkedActivation(stones,source)?.main?.id === stone.id ? selectedFilm(source) : null;
+}
+
+function showFilm(venue, afterClose) {
   const filmURL = inApp && venue.remote ? venue.remote : venue.src;
   jardin.setAttribute('aria-label', venue.label);
   film.setAttribute('aria-label', venue.label);
@@ -2501,6 +2595,7 @@ function showFilm(venue) {
     film.pause();
     film.removeAttribute('src');
     film.load();
+    if (afterClose && $('vScan').classList.contains('on')) afterClose();
   };
   if (typeof jardin.showModal !== 'function') { location.assign(filmURL); return; }
   jardin.showModal();
@@ -2510,9 +2605,9 @@ function showFilm(venue) {
 window.addEventListener('pagehide', () => { if (jardin.open) jardin.close(); });
 
 function isFilmStone(s, side) {
-  return FS.project === 'jadekey-46f37' && catalogFilms.has(s?.id) && !s.of && !!side &&
-    (side.of || side.id) === s.id && !s.mode && !s.consumed && !s.shopState && !s.hidden &&
-    !side.mode && !side.consumed && !side.hidden && !side.shopState &&
+  return FS.project === 'jadekey-46f37' && !!s && !!selectedFilm(s) && !s.of && !!side &&
+    (side.of || side.id) === s.id && !s.mode && !s.consumed && !s.hidden &&
+    !side.mode && !side.consumed && !side.hidden && (!side.shopState || side.shopState === 'sold') &&
     !stones.some(x => x.mode && x.catalogId === s.id);
 }
 function quickRestaurant(cv) {
@@ -2524,20 +2619,19 @@ function quickRestaurant(cv) {
     if (!id) continue;
     const side = stones.find(x => x.id === id);
     const stone = side?.of ? stones.find(x => x.id === side.of) : side;
-    if (isFilmStone(stone, side)) return catalogFilms.get(stone.id);
+    if (isFilmStone(stone, side) && !stone.filmPath) return selectedFilm(stone);
   }
   return null;
 }
 async function showFound(r) {
   let s = r.stone;
   if (s.of) s = stones.find(x => x.id === s.of) || s;
-  if (s.mode) { await showLive(s, !!r.cv); return; }
-  // Both sides of a registered stone resolve to the same public catalog ID.
-  // Do not replace a live, sold or listed stone, or match by its editable label.
-  if (r.state === 'found' && isFilmStone(s, r.stone)) {
-    showFilm(catalogFilms.get(s.id));
+  const media = r.state === 'found' && !r.filmPlayed ? filmForScan(s,r.stone) : null;
+  if (media) {
+    showFilm(media, media.file ? () => showFound({...r,filmPlayed:true}) : null);
     return;
   }
+  if (s.mode) { await showLive(s, !!r.cv); return; }
   const pct = Math.round(r.res.ratio * 100);
   if (s.thumb === undefined && catalogCompact) loadThumb(s).then(() => {
     const image = $('sheet').querySelector('.sh-thumb');
@@ -2647,17 +2741,37 @@ $('shutter').onclick = async () => {
 
 // ---------- collection view ----------
 window.showSold = true;
+let noCardOnly = false;
+$('noCard').onclick = () => {
+  if (!isAdmin) return;
+  noCardOnly = !noCardOnly;
+  $('search').value = '';
+  renderColl();
+};
 function renderColl() {
+  if (!isAdmin) return;
   const q = $('search').value.trim().toLowerCase();
   const all = stones.filter(s => !s.of && (window.showSold || !s.consumed));
-  const list = all.filter(s => !q || (s.name || '').toLowerCase().includes(q) || (s.jk || '').toLowerCase().includes(q));
-  $('collSub').textContent = all.length ? `${all.length} ${(n => n % 10 === 1 && n % 100 !== 11 ? 'камень' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'камня' : 'камней')(all.length)} в основном каталоге` : 'В основном каталоге пока нет камней.';
+  const labels = new Map();
+  for (const source of stones.filter(s => !s.of && !s.mode && s.consumed)) {
+    const main = linkedActivation(stones, source)?.main;
+    if (main) labels.set(main.id, source.jk || source.name || '');
+  }
+  const cardName = s => s.mode ? (window.JK_T('Живой камень') + ' · ' + (labels.get(s.id) || s.jk || s.id.slice(-6))) : s.name;
+  const unmatched = all.filter(x => x.mode && !labels.has(x.id));
+  const filter = $('noCard');
+  filter.style.display = unmatched.length || noCardOnly ? 'inline-block' : 'none';
+  filter.setAttribute('aria-pressed',String(noCardOnly));
+  filter.textContent = noCardOnly ? window.JK_T('Все камни') : window.JK_T('Без карточки') + ' · ' + unmatched.length;
+  for (const id of ['legacyTitle','legacySub','legacyGrid']) $(id).style.display = noCardOnly ? 'none' : '';
+  const list = (noCardOnly ? unmatched : all).filter(s => !q || [s.name,s.jk,cardName(s),s.id].some(v => String(v || '').toLowerCase().includes(q)));
+  $('collSub').textContent = noCardOnly ? (window.JK_T('Без карточки') + ' · ' + list.length) : all.length ? `${all.length} ${(n => n % 10 === 1 && n % 100 !== 11 ? 'камень' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'камня' : 'камней')(all.length)} в основном каталоге` : 'В основном каталоге пока нет камней.';
   const activeLabel = s => {
     if (!s.consumed) return '';
     const mode = linkedActivation(stones, s)?.main?.mode;
     return '<span>активирован ·</span> ' + (Object.hasOwn(MODE_NAMES, mode) ? '<i class="tag">' + esc(MODE_NAMES[mode]) + '</i> ' : '');
   };
-  $('grid').innerHTML = list.map(s => `<button class="card" data-id="${esc(s.id)}"><img loading="lazy" src="${esc(s.thumb || '')}" alt=""><div><b translate="no">${esc(s.name || s.jk || window.JK_T(s.mode ? 'Живой камень' : 'Камень'))}</b><span>${activeLabel(s)}${s.mode ? '<i class="tag t-' + s.mode + '">' + MODE_NAMES[s.mode] + '</i>' : esc(s.jk || '')}</span>${canPrepareForShop(s) ? '<small>' + shopStatusLabel(s) + '</small>' : ''}</div></button>`).join('');
+  $('grid').innerHTML = list.map(s => `<button class="card" data-id="${esc(s.id)}"><img loading="lazy" src="${esc(s.thumb || '')}" alt=""><div><b translate="no">${esc(cardName(s) || s.jk || window.JK_T(s.mode ? 'Живой камень' : 'Камень'))}</b><span>${activeLabel(s)}${s.mode ? '<i class="tag t-' + s.mode + '">' + MODE_NAMES[s.mode] + '</i>' : esc(s.jk || '')}</span>${canPrepareForShop(s) ? '<small>' + shopStatusLabel(s) + '</small>' : ''}</div></button>`).join('');
   $('grid').querySelectorAll('.card').forEach(b => b.onclick = () => showInfo(stones.find(s => s.id === b.dataset.id)));
   renderLegacy();
 }
@@ -2681,16 +2795,72 @@ function renderLegacy() {
   if (!legacyLoaded) { $('legacySub').textContent = 'Архив будет загружен при открытии каталога'; return; }
   const q = $('search').value.trim().toLowerCase();
   const list = legacy.filter(s => !q || (s.name || '').toLowerCase().includes(q) || s.id.toLowerCase().includes(q));
-  $('legacySub').textContent = `${legacy.length} записей · только просмотр · отдельно от нового каталога`;
+  $('legacySub').textContent = `${legacy.length} записей · архив и перенос в коллекцию`;
   $('legacyGrid').innerHTML = list.map(s => `<div class="legacy">${legacyCover(s)}<span><b>${esc(s.name || window.JK_T('Камень без названия'))}</b><small>${esc(s.id)}</small></span><button type="button" data-id="${esc(s.id)}">Открыть</button></div>`).join('') || '<p class="sub">Нет записей по этому запросу.</p>';
   $('legacyGrid').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => showLegacyStone(legacy.find(s => s.id === b.dataset.id)));
 }
 function showLegacyStone(s) {
-  if (!s) return;
-  const date = s.createdAt ? new Date(s.createdAt).toLocaleDateString(window.JK_LANG || 'ru') : 'Дата неизвестна';
-  sheet(`<div class="sh-head">${legacyCover(s, true)}<div><div class="sh-state">Старый каталог · только просмотр</div><div translate="no" class="sh-name">${esc(s.name || window.JK_T('Камень без названия'))}</div><div class="sh-note">${esc(s.id)}</div></div></div><p class="sh-note">Добавлен: ${esc(date)} · снимков: ${Number(s.shotsCount) || 0}. Оригинальная запись сохранена без изменений.</p><div class="btns"><button class="btn main" id="again">Закрыть</button></div>`);
+  if (!s || !isAdmin) return;
+  const migrated = stones.filter(d => !d.mode && !d.of && d.from === s.id);
+  sheet(`<div class="sh-head">${legacyCover(s,true)}<div><div class="sh-state">Старый каталог</div>
+    <div translate="no" class="sh-name">${esc(s.name || 'Камень')}</div></div></div>
+    ${fld('archiveName','Название в архиве',s.name)}
+    <label class="lbl" for="archiveMode">Режим при переносе</label>
+    <select class="fld" id="archiveMode">${Object.entries(MODE_NAMES).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('')}</select>
+    <div id="archiveVideo"></div>
+    <div class="btns"><button class="btn" id="archiveSave">Сохранить в архиве</button></div>
+    <p class="sub">${migrated.length ? 'Сканер использует отдельную карточку в новой коллекции.' :
+      'Для распознавания создай карточку из сохранённого фото. Исходные снимки останутся в архиве.'}</p>
+    <div class="btns"><button class="btn main" id="archiveUse">${migrated.length ? 'Открыть в коллекции' : 'Использовать фото из архива'}</button></div>
+    <div class="btns"><button class="btn" id="again">Закрыть</button></div>`);
   $('again').onclick = hideSheet;
+  $('archiveMode').value = activationMode(s,{});
+  filmForm($('archiveVideo'),s);
+  const values = () => {
+    const name = $('archiveName').value.trim();
+    if (!name) throw new Error('Введи название');
+    return {name, buy:$('archiveMode').value, filmPath:readFilm($('archiveVideo'))};
+  };
+  $('archiveSave').onclick = async e => {
+    const b = e.currentTarget;
+    try {
+      b.disabled = true;
+      const fields = values();
+      await customerAdmin.editRecord(s,fields,true);
+      if (!isAdmin) return;
+      if (b.isConnected) hideSheet();
+      legacyLoaded = false; legacy = []; await loadLegacyStones();
+      toast('Изменения в архиве сохранены');
+    } catch (err) { toast(err.message,5500); }
+    finally { b.disabled = false; }
+  };
+  $('archiveUse').onclick = async e => {
+    if (!isAdmin) return;
+    if (migrated.length > 1) return toast('В коллекции несколько копий. Выбери нужную вручную.');
+    if (migrated.length) return showInfo(migrated[0]);
+    const b = e.currentTarget;
+    try {
+      const draft = {id:s.id,...values()};
+      if (!/^data:image\/(?:png|jpe?g|webp);base64,/i.test(s.coverImage)) throw new Error('У записи нет подходящего фото');
+      b.disabled = true;
+      veil('Готовлю фото…');
+      const image = new Image();
+      image.src = s.coverImage;
+      await Promise.all([image.decode(),loadModel()]);
+      if (!isAdmin || !b.isConnected || !$('sheet').classList.contains('on')) return;
+      if (!extractor) throw new Error('Модель не загружена. Проверь соединение');
+      const cv = document.createElement('canvas');
+      const side = Math.max(image.width,image.height);
+      cv.width = cv.height = 800;
+      const g = cv.getContext('2d'), scale = 630/side;
+      g.fillStyle = 'white'; g.fillRect(0,0,800,800);
+      g.drawImage(image,(800-image.width*scale)/2,(800-image.height*scale)/2,image.width*scale,image.height*scale);
+      await openAdd({legacy:draft,fromCv:cv});
+    } catch (err) { toast(err.message,5500); }
+    finally { b.disabled = false; veil(); }
+  };
 }
+
 
 const shopPhotoBatch = new URLSearchParams(location.search).get('photos');
 async function publishNovemberPhotos() {
@@ -2925,10 +3095,12 @@ async function editShopPrices(s) {
 function showInfo(s) {
   if (s.mode) {
     const sides = stones.filter(x => x.of === s.id).length + 1;
-    sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">Живой камень · ${MODE_NAMES[s.mode] || ''}</div><div translate="no" class="sh-name">${esc(s.name || '')}</div><div class="sh-note" style="margin:0;font-size:13px">${sides >= 2 ? 'две стороны' : 'одна сторона'} · ${new Date(s.created || 0).toLocaleDateString(window.JK_LANG || 'ru')}</div></div></div><div class="rows"><button class="row" id="lvOpen"><span><b>Открыть как получатель</b><small>Посмотреть послание этого камня</small></span></button><button class="row" id="amOpen"><span><b>Сменить режим</b><small>Печенье, Love, Луна, Талисман, Путь</small></span></button></div><div class="btns"><button class="btn danger" id="del">Удалить</button><button class="btn main" id="again">Закрыть</button></div>`);
+    sheet(`<div class="sh-head"><img class="sh-thumb" src="${esc(s.thumb || '')}" alt=""><div><div class="sh-state">Живой камень · ${esc(MODE_NAMES[s.mode] || '')}</div><div translate="no" class="sh-name">${esc(s.name || '')}</div><div class="sh-note" style="margin:0;font-size:13px">${sides >= 2 ? 'две стороны' : 'одна сторона'} · ${new Date(s.created || 0).toLocaleDateString(window.JK_LANG || 'ru')}</div></div></div><div class="rows"><button class="row" id="lvOpen"><span><b>Открыть как получатель</b><small>Посмотреть послание этого камня</small></span></button><button class="row" id="amOpen"><span><b>Сменить режим</b><small>Печенье, Love, Луна, Талисман, Путь, Память</small></span></button></div><div class="btns"><button class="btn danger" id="del">Удалить</button><button class="btn main" id="again">Закрыть</button></div>`);
     $('again').onclick = hideSheet;
     $('lvOpen').onclick = () => showLive(s);
     $('amOpen').onclick = () => adminMode(s);
+    $('sheet').querySelector('.sh-head').insertAdjacentHTML('afterend',customerAdmin.manageButton());
+    customerAdmin.bindManage($('sheet'),s.id);
     $('del').onclick = async () => {
       if (!(await ownerOk())) return;
       if (!confirm(`Удалить живой камень «${s.name || ''}»? Послания перестанут открываться.`)) return;
@@ -2947,7 +3119,8 @@ function showInfo(s) {
   const preparation = canPrepareForShop(s) ? (shopPhoto ?
     `<div class="shot"><img src="${esc(shopPhoto)}" alt="Фото для магазина"><div><b>${shopStatusLabel(s)}</b></div></div>${s.shopPreview && !s.shopState ? '<button class="btn main" id="shopPublish">Опубликовать в магазине</button>' : ''}${s.thumb && (!s.shopPreview || s.shopPreview === s.thumb) ? '<button class="btn main" id="styleShop">Обработать фото сканера</button>' : ''}` : '') + photoPicker : '';
   sheet(stoneCard(s, 'info', `${channelNote}<div id="cardActiveMode"></div>${reverseButton}${preparation}${canPrepareForShop(s) && !["reserved","sold"].includes(s.shopState) ? '<button class="btn" id="shopPricesBtn">Цены в магазине</button>' : ''}<div class="rows">${contactRows(s.contacts)}</div><div class="btns"><button class="btn" id="edit">Изменить</button><button class="btn danger" id="del">Удалить</button></div>`));
-  customerAdmin.catalogMode($('cardActiveMode'), s);
+  const hasActivation = customerAdmin.catalogMode($('cardActiveMode'), s);
+  if (hasActivation) $('del').style.display = 'none';
   bindRows();
   if ($('shopPricesBtn')) $('shopPricesBtn').onclick = () => editShopPrices(s);
   if ($('shopPublish')) $('shopPublish').onclick = e => publishStone(s,e.currentTarget);
@@ -2957,6 +3130,7 @@ function showInfo(s) {
   $('edit').onclick = async () => { if (await ownerOk()) { hideSheet(); openAdd({ edit: s }); } };
   $('del').onclick = async () => {
     if (!(await ownerOk())) return;
+    if (hasActivation) return toast('Сначала проверь активацию в управлении камнем');
     if (!confirm(`Удалить «${s.name}»?`)) return;
     veil('Удаляю…');
     try { for (const x of [...stones.filter(x => x.of === s.id), s]) { await fsDelete(COLP, x.id).catch(() => {}); await fsDelete(COL, x.id); patchCache.delete(x.id); } await loadStones(); hideSheet(); }
@@ -2994,12 +3168,19 @@ function setAddMode(mode) {   // 'cam' | 'form'
   $('shotPart').style.display = mode === 'form' && addShot ? '' : 'none';
   $('formPart').style.display = mode === 'form' ? '' : 'none';
 }
+function refreshAdminEditor() {
+  if (!isAdmin || !$('vAdd').classList.contains('on') || !addCtx.edit) return;
+  const source = stones.find(x => x.id === addCtx.edit.id && !x.mode && !x.of);
+  // Keep the version of any unsaved public edits. Only the live controls are reloaded.
+  if (source) $('fPackage').hidden = customerAdmin.catalogMode($('fActiveMode'), source);
+}
 async function openAdd(ctx = {}) {
   if (!(await ownerOk())) return;
   addCtx = ctx; addShot = null; addShot2 = null; addSide = 0; drawSide2();
   for (const id in FIELDS) $(id).value = '';
   $('fLoveTo').value = ''; $('fLoveFrom').value = ''; $('fLoveSince').value = ''; $('fLoveTone').value = 'tender';
-  $('fBuy').value = activationMode(ctx.edit || {}, {});
+  $('fBuy').value = activationMode(ctx.edit || ctx.legacy || {}, {});
+  filmForm($('filmControls'),ctx.edit || ctx.legacy || {});
   if (ctx.edit && ctx.edit.love) { const L = ctx.edit.love; $('fLoveTo').value = L.to || ''; $('fLoveFrom').value = L.from || ''; $('fLoveSince').value = L.since || ''; $('fLoveTone').value = L.tone || 'tender'; }
   const src = ctx.edit || ctx.legacy;
   if (src) {
@@ -3009,7 +3190,7 @@ async function openAdd(ctx = {}) {
   }
   $('fPackage').hidden = customerAdmin.catalogMode($('fActiveMode'), ctx.edit);
   $('newShotHint').hidden = !!ctx.edit;
-  $('addTitle').textContent = ctx.edit ? 'Изменить' : ctx.legacy ? 'Переснять камень' : 'Новый камень';
+  $('addTitle').textContent = ctx.edit ? 'Изменить' : ctx.legacy ? 'Перенести камень' : 'Новый камень';
   tab('add');
   if (ctx.reverse) {
     $('addTitle').textContent = ctx.reverse.name + ' · обратная сторона';
@@ -3018,7 +3199,7 @@ async function openAdd(ctx = {}) {
   }
   if (ctx.edit) { setAddMode('form'); $('shotPart').style.display = 'none'; $('btnSave').textContent = 'Сохранить'; return; }
   $('btnSave').textContent = 'Сохранить в коллекцию';
-  if (ctx.fromCv) { await processShot(ctx.fromCv); return; }
+  if (ctx.fromCv) { setAddMode('form'); await processShot(ctx.fromCv); return; }
   setAddMode('cam');
 }
 // ---------- dataset: admin-only photo archive in the private GitHub repo jadekey-dataset ----------
@@ -3160,26 +3341,35 @@ $('btnSave').onclick = async () => {
   for (const [id, k] of [['fPhone', 'phone'], ['fTg', 'tg'], ['fMail', 'email'], ['fSite', 'site']]) { const v = $(id).value.trim(); if (v) contacts[k] = v; }
   const jk = $('fJk').value.trim().toUpperCase();
   const buy = activationMode({ buy: $('fBuy').value }, {});
+  if (!(await ownerOk())) return;
+  let filmPath;
+  try { filmPath = readFilm($('filmControls')); } catch (e) { toast(e.message); return; }
   const loveTo = $('fLoveTo').value.trim();
   const love = loveTo ? JSON.stringify({ to: loveTo, from: $('fLoveFrom').value.trim(), since: $('fLoveSince').value, tone: $('fLoveTone').value }) : '';
   veil('Сохраняю…');
   try {
     if (addCtx.edit) {
-      const fields = { name, jk, contacts: JSON.stringify(contacts), love };
+      const fields = { name, jk, contacts: JSON.stringify(contacts), love, filmPath };
       if (!$('fPackage').hidden) fields.buy = buy;
-      for (const x of [addCtx.edit, ...stones.filter(x => x.of === addCtx.edit.id && !x.mode)]) await fsPatch(COL, x.id, fields);
+      await customerAdmin.editRecord(addCtx.edit, fields);
     } else {
       if (!addShot) { toast('Сначала сними камень'); veil(); return; }
       if (stones.length) {   // do not register the same stone twice
         veil('Проверяю, нет ли такого камня…');
         const r = await identify(addShot.cv, t => veil(t));
+        if (addCtx.legacy && r.state === 'found') {
+          veil(); toast('Рисунок уже есть в коллекции. Копия не создана.', 5500);
+          const existing = r.stone.of ? stones.find(x => x.id === r.stone.of) : r.stone;
+          if (existing) { tab('coll'); showInfo(existing); }
+          return;
+        }
         if (r.state === 'found' && !confirm(`Похоже, этот камень уже есть: «${r.stone.name}» (${r.res.inl.length} совпадений). Всё равно добавить?`)) { veil(); return; }
         veil('Сохраняю…');
       }
       const enc = encodePatches(addShot.f);
       const g = f32B64(gvecOf(addShot.f));
       const shopFields = catalogChannel({ name, jk }) === 'shop' ? { shopPreview: makeRegistrationShopPhoto(addShot) } : {};
-      const doc = await fsCreate(COL, { ...shopFields, name, jk, buy, contacts: JSON.stringify(contacts), love, created: Date.now(), thumb: addShot.thumb, g, G: addShot.f.G, hue: addShot.hue ?? 0, n: enc.n, from: addCtx.legacy ? addCtx.legacy.id : '' });
+      const doc = await fsCreate(COL, { ...shopFields, name, jk, buy, filmPath, contacts: JSON.stringify(contacts), love, created: Date.now(), thumb: addShot.thumb, g, G: addShot.f.G, hue: addShot.hue ?? 0, n: enc.n, from: addCtx.legacy ? addCtx.legacy.id : '' }, addCtx.legacy ? 'archive_' + encodeURIComponent(addCtx.legacy.id) : undefined);
       const id = doc.name.split('/').pop();
       dsSave(addShot.cv, { kind: 'reg', stone: id, side: 'A', name });
       if (addShot2) dsSave(addShot2.cv, { kind: 'reg', stone: id, side: 'B', name });
@@ -4218,7 +4408,11 @@ async function showLive(s, scanned) {
   else if (myUid() && s.owner === myUid()) ls.set('jk2_day', JSON.stringify({ id: s.id, uid: myUid() }));
   dayPill();
   if (myUid() && p.recipient === myUid()) remember(s.id, 'got');
-  const P = p.profile || {};
+  const P = (s.mode === 'mem' && p.profile?.memorial) || p.profile || {};
+  if (s.mode === 'mem' && ls.get('jk2_view_tier_' + s.id) !== 'mem') {
+    ls.set('jk2_view_' + s.id, 'mem');
+    ls.set('jk2_view_tier_' + s.id, 'mem');
+  }
   talShift = habShift = fcShift = pathShift = lunaShift = 0;
   // a stone's mode is its tier: every cheaper mode is unlocked too (Love always includes Печенье)
   if (s.mode === 'mem') { memView(s, P); return; }
@@ -4328,7 +4522,7 @@ async function liveCapture(side) {
       if (r.state !== 'found') return fail('Не узнаю камень JadeKey. Оживить можно только камень из магазина JadeKey. Положи его на белый лист бумаги, не под лампой сверху, и сними ещё раз.');
       let cs = r.stone;
       if (cs.of && !cs.mode) cs = stones.find(x => x.id === cs.of) || cs;   // the shop shot both sides: either side opens the stone
-      if (isFilmStone(cs, r.stone)) { veil(); stopCam(); showFilm(catalogFilms.get(cs.id)); return; }
+      if (isFilmStone(cs, r.stone) && !cs.filmPath) { veil(); stopCam(); showFilm(selectedFilm(cs)); return; }
       if (cs.mode || cs.of) { const m = cs.of || cs.id; return fail(myIds().has(m) ? 'Этот камень ты уже оживил. Он в «Моих камнях».' : 'Этот камень уже оживлён.'); }
       if (cs.shopState) {
         const fresh = fromFs((await fsCall(`${BASE}/${COL}/${cs.id}?key=${FS.key}&mask.fieldPaths=shopState&mask.fieldPaths=buy`)).fields);
@@ -4388,10 +4582,17 @@ function fld(id, label, v, type = 'text') { return `<label class="lbl" for="${id
 function liveCollect() {
   const P = LV.p;
   for (const [id, k] of [['lvName', 'name'], ['lvBday', 'bday'], ['lvBtime', 'btime'], ['lvBtz', 'btz'], ['lvTo', 'to'], ['lvFrom', 'from'], ['lvSince', 'since'], ['lvMid', 'midnight']]) { const e = $(id); if (e) P[k] = e.value.trim(); }
+  if ($('lvMemName')) { P.memName = $('lvMemName').value.trim(); P.memDay = $('lvMemDay').value; }
   if ($('lvConsent')) P.consented = $('lvConsent').checked;
 }
 function liveForm() {
   const m = LV.mode, P = LV.p;
+  if (m === 'mem' && LV.lock && LV.src && activationMode(LV.src,{}) === 'mem') {
+    $('lvForm').innerHTML = '<div class="h2">Память</div>' +
+      fld('lvMemName','Имя для поминовения',P.memName) + fld('lvMemDay','Дата кончины',P.memDay,'date') +
+      '<label class="sub"><input type="checkbox" id="lvConsent"> Согласен на обработку данных</label>';
+    return;
+  }
   if (LV.ownerProfile && LV.recognized) {
     $('lvForm').innerHTML = '<p class="sub"><span translate="no">' + esc(P.name) + '</span> · ' + esc(window.JK_T(LIVE_MODES[m])) + '</p>';
     return;
@@ -4417,7 +4618,7 @@ function catalogActivation(match) {
   if (!source || !side || (side.of || side.id) !== source.id || side.g !== match.g || source.of) {
     throw new Error('Камень больше не найден. Открой «Сканер» и попробуй ещё раз.');
   }
-  if (isFilmStone(source, side)) {
+  if (isFilmStone(source, side) && !source.filmPath) {
     throw new Error(({ en: 'Scan this stone in the scanner to play its video.', zh: '请在扫描器中扫描这颗石头以播放视频。' })[window.JK_LANG] ||
       'Чтобы посмотреть ролик, открой «Сканер» и наведи камеру на камень.');
   }
@@ -4434,11 +4635,12 @@ async function liveSave() {
   liveCollect();
   const P = LV.p, m = LV.mode;
   if (!P.consented) { toast('Чтобы оживить камень, нужно согласие на обработку данных.'); return; }
-  if (m === 'tal' || m === 'path' || m === 'luna' || m === 'love' ? !P.name : !P.to) { toast('Впиши имя'); return; }
-  const prof = m === 'fc' ? { to: P.to, from: P.from || '' } : m === 'love' ? { name: P.name }
+  if (m === 'mem' && (!LV.lock || !LV.src || activationMode(LV.src,{}) !== 'mem' || !P.memName || !P.memDay)) { toast('Впиши имя и дату кончины'); return; }
+  if (m !== 'mem' && (m === 'tal' || m === 'path' || m === 'luna' || m === 'love' ? !P.name : !P.to)) { toast('Впиши имя'); return; }
+  const prof = m === 'mem' ? { memorial:{name: P.memName, dday: P.memDay} } : m === 'fc' ? { to: P.to, from: P.from || '' } : m === 'love' ? { name: P.name }
     : m === 'luna' ? { name: P.name, bday: P.bday || '' } : m === 'path' ? { name: P.name, bday: P.bday || '', btime: P.btime || '', btz: P.btz || '', from: P.from || '' } : { name: P.name, bday: P.bday || '', btime: P.btime || '', btz: P.btz || '' };
   prof.consentAt = Date.now(); prof.consentVersion = 'privacy-2026-11';
-  const pubName = m === 'tal' || m === 'path' || m === 'luna' || m === 'love' ? P.name : P.to;
+  const pubName = m === 'mem' ? P.memName : m === 'tal' || m === 'path' || m === 'luna' || m === 'love' ? P.name : P.to;
   LV.busy = true; lvNav(); veil('Оживляю камень…');
   const made = [];
   let tok;
@@ -4494,7 +4696,7 @@ async function liveSave() {
   } finally { veil(); LV.busy = false; lvNav(); }
 }
 function liveDone() {
-  $('lvDone').innerHTML = `<div class="shot"><img src="${LV.a.thumb}" alt=""><div><b translate="no">${esc(LV.toName)}</b><span>${LIVE_MODES[LV.mode]}${LV.b && !LV.hidden ? ' · две стороны' : ''}</span></div></div><p class="sub" style="margin-top:14px">Камень оживлён и теперь твой. Каждый день открывай «Сканер» и наводи телефон на камень.</p><div class="btns"><button class="btn main" id="lvHome">${LV.recognized ? 'К моим камням' : 'Готово'}</button></div>`;
+  $('lvDone').innerHTML = `<div class="shot"><img src="${LV.a.thumb}" alt=""><div><b translate="no">${esc(LV.toName)}</b><span>${MODE_NAMES[LV.mode]}${LV.b && !LV.hidden ? ' · две стороны' : ''}</span></div></div><p class="sub" style="margin-top:14px">Камень оживлён и теперь твой. Каждый день открывай «Сканер» и наводи телефон на камень.</p><div class="btns"><button class="btn main" id="lvHome">${LV.recognized ? 'К моим камням' : 'Готово'}</button></div>`;
   $('lvHome').onclick = liveHome;
 }
 let homeRequest = 0;
@@ -5298,6 +5500,14 @@ async function adminDeepLink() {
     await openAdd({ edit: matches[0] });
     return;
   }
+  if (['admin','unlinked'].includes(q.get('view'))) {
+    if (isAdmin) {
+      noCardOnly = q.get('view') === 'unlinked';
+      await openCatalog();
+    }
+    else toast('Войди как администратор и открой коллекцию', 6000);
+    return;
+  }
   if (q.get('view') === 'activations') {
     if (isAdmin) await customerAdmin.openActivity();
     else toast('Войди как администратор и открой ссылку ещё раз', 6000);
@@ -5317,13 +5527,19 @@ async function adminDeepLink() {
 }
 // ---------- admin: switch a live stone to another mode ----------
 async function adminMode(s, pre) {
-  if (!s || !isAdmin) return;
-  veil('Открываю…'); const p = await readPriv(s.id).catch(() => null); veil();
-  if (!p) { toast('Не нашёл данные камня'); return; }
-  const o = p.profile || {}, nm = o.name || o.to || s.name || '';
-  const P = { name: nm, to: o.to || nm, from: o.from || '', sex: o.sex || 'm', dday: o.dday || '', angel: o.angel || '', bday: o.bday || '', btime: o.btime || '', btz: o.btz || '', since: o.since || '', tone: o.tone || 'tender', kid: !!o.kid, midnight: o.midnight || '' };
-  let m = s.mode || 'tal';
-  if (pre) { if (LIVE_MODES[pre.m]) m = pre.m; if (pre.nm) { P.name = pre.nm; P.to = P.to || pre.nm; } if (pre.bd) P.bday = pre.bd; if (pre.bt) P.btime = pre.bt; if (pre.bz) P.btz = pre.bz; }
+  if (!s?.mode || s.of || !isAdmin) return;
+  veil('Открываю…');
+  let p;
+  try { p = await customerAdmin.readProfile(s); }
+  catch (_) { toast('Нет доступа к профилю или запись изменилась. Обнови коллекцию', 6000); return; }
+  finally { veil(); }
+  if (!isAdmin) return;
+  const o = p.profile || {}, nm = o.name || o.to || '';
+  const memorial = { name:'', sex:'m', bday:'', dday:'', angel:'', ...(o.memorial || (o.dday ? o : {})) };
+  const regular = { name: nm, to: o.to || nm, from: o.from || '', sex: o.sex || 'm', dday: o.dday || '', angel: o.angel || '', bday: o.bday || '', btime: o.btime || '', btz: o.btz || '', since: o.since || '', tone: o.tone || 'tender', kid: !!o.kid, midnight: o.midnight || '' };
+  let m = pre && Object.hasOwn(MODE_NAMES,pre.m) ? pre.m : s.mode || 'tal';
+  let P = m === 'mem' ? memorial : regular;
+  if (pre) { if (pre.nm) { P.name = pre.nm; P.to = P.to || pre.nm; } if (pre.bd) P.bday = pre.bd; if (pre.bt) P.btime = pre.bt; if (pre.bz) P.btz = pre.bz; }
   const collect = () => { for (const [id, k] of [['amSex', 'sex'], ['amDday', 'dday'], ['amAngel', 'angel'], ['amName', 'name'], ['amBday', 'bday'], ['amBtime', 'btime'], ['amBtz', 'btz'], ['amTo', 'to'], ['amFrom', 'from'], ['amSince', 'since']]) { const e = $(id); if (e) P[k] = e.value.trim(); } };
   const draw = () => {
     let f = '';
@@ -5332,10 +5548,10 @@ async function adminMode(s, pre) {
     else if (m === 'path') f = fld('amName', 'Как обращаться', P.name) + fld('amBday', 'Дата рождения', P.bday, 'date') + fld('amBtime', 'Время рождения', P.btime, 'time') + tzSelect('amBtz', P.btz) + fld('amFrom', 'От кого', P.from);
     else if (m === 'love') f = fld('amName', 'Имя владельца', P.name);
     else f = fld('amTo', 'Кому (имя)', P.to) + fld('amFrom', 'От кого (имя)', P.from);
-    sheet(`<div class="sh-head"><img class="sh-thumb" src="${s.thumb || ''}" alt=""><div><div class="sh-state">Сейчас: ${MODE_NAMES[s.mode] || '—'}</div><div translate="no" class="sh-name">${esc(s.name || '')}</div></div></div>
+    sheet(`<div class="sh-head"><img class="sh-thumb" src="${esc(s.thumb || '')}" alt=""><div><div class="sh-state">Сейчас: ${esc(MODE_NAMES[s.mode] || '—')}</div><div translate="no" class="sh-name">${esc(s.name || '')}</div></div></div>
       <div class="h2">Новый режим</div><div class="seg" id="amMode">${Object.entries(MODE_NAMES).map(([k, n]) => `<button class="${k === m ? 'on' : ''}" data-m="${k}">${n}</button>`).join('')}</div>${f}
       <div class="btns"><button class="btn" id="amCancel">Отмена</button><button class="btn main" id="amSave">Сохранить</button></div>`);
-    $('amMode').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { collect(); if (m === 'tal' || m === 'path' || m === 'luna' || m === 'mem' || m === 'love') P.to = P.to || P.name; else P.name = P.name || P.to; m = b.dataset.m; draw(); });
+    $('amMode').querySelectorAll('[data-m]').forEach(b => b.onclick = () => { collect(); if (m === 'tal' || m === 'path' || m === 'luna' || m === 'mem' || m === 'love') P.to = P.to || P.name; else P.name = P.name || P.to; m = b.dataset.m; P = m === 'mem' ? memorial : regular; draw(); });
     $('amCancel').onclick = hideSheet;
     $('amSave').onclick = async () => {
       collect();
@@ -5344,16 +5560,13 @@ async function adminMode(s, pre) {
       if (solo ? !P.name : !P.to) { toast('Впиши имя'); return; }
       const prof = m === 'mem' ? { name: P.name, sex: P.sex, bday: P.bday, dday: P.dday, angel: P.angel } : m === 'fc' ? { to: P.to, from: P.from } : m === 'love' ? { name: P.name }
         : m === 'luna' ? { name: P.name, bday: P.bday } : m === 'path' ? { name: P.name, bday: P.bday, btime: P.btime, btz: P.btz, from: P.from } : { name: P.name, bday: P.bday, btime: P.btime, btz: P.btz };
-      const pub = solo ? P.name : P.to;
-      Object.keys(prof).forEach(k => { if (prof[k] === '' && o[k]) delete prof[k]; });
-      const merged = Object.assign({}, o, prof);
+      if (!isAdmin || !confirm('Сохранить режим «' + MODE_NAMES[m] + '» и его данные?')) return;
+      // A memorial subject and the account holder are different people.
+      const merged = m === 'mem' ? { ...o, memorial:prof } : { ...o, ...prof };
       veil('Сохраняю…');
       try {
-        const tok = await authToken();
-        if (!tok) throw new Error('нужен вход администратора');
-        for (const x of [s, ...stones.filter(x => x.of === s.id)]) await fsReq('PATCH', `${COL}/${x.id}`, tok, { mode: m, name: pub }, ['mode', 'name']);
-        await fsReq('PATCH', `${COLV}/${s.id}`, tok, { profile: JSON.stringify(merged) }, ['profile']);
-        await loadStones(); hideSheet(); toast(`Режим: ${MODE_NAMES[m]}`);
+        await customerAdmin.saveProfile(s, m, merged, p.updateTime);
+        hideSheet(); toast(`Режим: ${MODE_NAMES[m]}`);
       } catch (e) { toast('Не получилось: ' + e.message, 6000); }
       veil();
     };
@@ -5438,8 +5651,8 @@ function ownForm(s, P, view) {
 }
 // ---------- «Память» (admin-only prototype): the memorial page inside the sheet ----------
 function showMem(s, P) {
-  const q = new URLSearchParams({ embed: '1', nm: P.name || s.name || '', sx: P.sex || 'm', bd: P.bday || '', dd: P.dday || '', an: P.angel || '' });
-  sheet(`<iframe class="mem-frame" src="/pamyat.html?${q}" title="Память"></iframe><div class="btns"><button class="btn main" id="again">Закрыть</button></div>`);
+  const q = new URLSearchParams({ nm: P.name || s.name || '', sx: P.sex || 'm', bd: P.bday || '', dd: P.dday || '', an: P.angel || '' });
+  sheet(`<iframe class="mem-frame" referrerpolicy="no-referrer" src="./pamyat.html?embed=1&amp;v=2#${q}" title="Память"></iframe><div class="btns"><button class="btn main" id="again">Закрыть</button></div>`);
   $('sheet').classList.add('mem');
   $('again').onclick = hideSheet;
 }
@@ -5676,7 +5889,9 @@ const accountRecovery = initJadeKeyAccounts({
 const customerAdmin = initJadeKeyAdmin({
   firebaseKey: FS.key, project: FS.project, adminEmail: ADMIN_EMAIL,
   getStones: () => stones, getAdminToken: authToken, isAdmin: () => isAdmin,
-  fromFs, esc, toast, sheet, hideSheet, loadStones, modeNames: LIVE_MODES
+  fromFs, esc, toast, sheet, hideSheet, loadStones, modeNames: MODE_NAMES,
+  editProfile: adminMode, editCatalog: source => openAdd({edit: source}),
+  refreshEditor: refreshAdminEditor, closeEditor: () => { hideSheet(); if ($('vAdd').classList.contains('on')) tab('coll'); }
 });
 const customerSupport = initJadeKeySupport({
   firebaseKey: FS.key, project: FS.project, lang: () => window.JK_LANG,

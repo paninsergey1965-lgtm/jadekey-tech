@@ -35,7 +35,7 @@ async def exercise(browser, origin, legacy=False):
                 return await route.fulfill(status=404, json={})
             return await route.continue_()
         if url.hostname == "securetoken.googleapis.com":
-            return await route.fulfill(json={"id_token":"test", "refresh_token":"test", "expires_in":"3600"})
+            return await route.fulfill(json={"id_token":"test","user_id":"Tr0dEgYZr0RljJP81rY8ELsTTUq2", "refresh_token":"test", "expires_in":"3600"})
         if url.hostname != "firestore.googleapis.com":
             return await route.abort()
         if request.headers.get("authorization") != "Bearer test" and not (request.method == "GET" and path.endswith(("/stones", "/jk2_stones"))):
@@ -58,17 +58,20 @@ async def exercise(browser, origin, legacy=False):
             return await route.fulfill(json={"documents":[]})
         if request.method == "POST" and path.endswith(":commit"):
             writes = request.post_data_json["writes"]
+            if writes[0]["update"]["name"].endswith(("/cat3","/cat30")):
+                assert len(writes)==2 and "/jk2_adminlog/" in writes[-1]["update"]["name"]
+                assert writes[0]["currentDocument"]=={"updateTime":stamp}
+                fields=writes[0]["update"]["fields"]
+                if writes[0]["update"]["name"].endswith("/cat30"):
+                    purchase=fields["buy"]["stringValue"]
+                else:
+                    patches.append(fields)
+                return await route.fulfill(json={})
             commits.append(writes)
             if conflict:
                 return await route.fulfill(status=409,json={"error":{"message":"FAILED_PRECONDITION"}})
             mode = writes[0]["update"]["fields"]["mode"]["stringValue"]
             return await route.fulfill(json={"writeResults":[{"updateTime":stamp} for w in writes]})
-        if request.method == "PATCH" and path.endswith("/jk2_stones/cat30"):
-            purchase = request.post_data_json["fields"]["buy"]["stringValue"]
-            return await route.fulfill(json={})
-        if request.method == "PATCH" and path.endswith("/jk2_stones/cat3"):
-            patches.append(request.post_data_json["fields"])
-            return await route.fulfill(json={})
         errors.append((request.method, path))
         await route.abort()
 
