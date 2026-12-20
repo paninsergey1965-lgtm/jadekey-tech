@@ -1,4 +1,4 @@
-// The two public stone faces have distinctive mineral bands. Compare their
+// The public restaurant stones have distinctive mineral bands. Compare their
 // internal texture locally. Never use this result to grant an activation.
 (() => {
 'use strict';
@@ -7,7 +7,7 @@ const points = [];
 for (let y = -R; y <= R; y++) for (let x = -R; x <= R; x++)
   if (x*x + y*y <= R*R) points.push([x/R, y/R]);
 
-function readFace(cv) {
+function readFace(cv, amber) {
   const small = document.createElement('canvas');
   small.width = small.height = SIZE;
   const ctx = small.getContext('2d');
@@ -22,13 +22,18 @@ function readFace(cv) {
   let cx = 0, cy = 0;
   for (let i = 0; i < field.length; i++) {
     const r = rgb[4*i], g = rgb[4*i+1], b = rgb[4*i+2];
-    // Relative blueness is more stable than brightness under moving reflections.
-    field[i] = Math.max(0, Math.min(1, (b - (r+g)*.5) / (b+4)));
-    if (b < 12 || field[i] < .13 || b <= g*1.055 || b <= r*1.055) continue;
+    // Measure mineral bands in relative colour to limit sensitivity to exposure.
+    if (amber) {
+      field[i] = Math.max(0, Math.min(1, (r-g)/(r+6)));
+      if (r < 12 || field[i] < .14 || r <= b*1.36) continue;
+    } else {
+      field[i] = Math.max(0, Math.min(1, (b - (r+g)*.5) / (b+4)));
+      if (b < 12 || field[i] < .13 || b <= g*1.055 || b <= r*1.055) continue;
+    }
     mask.push(i); cx += i%SIZE; cy += Math.floor(i/SIZE);
   }
   const n = mask.length;
-  if (n < SIZE*SIZE*.036 || n > SIZE*SIZE*.73) return;
+  if (n < SIZE*SIZE*(amber ? .028 : .036) || n > SIZE*SIZE*.73) return;
   cx /= n; cy /= n;
   let xx = 0, xy = 0, yy = 0;
   for (const i of mask) {
@@ -64,16 +69,21 @@ function compare(a, b) {
 // 529 relative-colour samples per face, measured in the ellipse's own axes.
 // The two rotations of the major axis resolve which end faces the camera.
 // Low confidence falls through to the general scanner; never infer from hue alone.
-const ids = ['9hN46rNP7D1S7PjxuXDr', 'iJ44PUSQtAdz0unBEsq9'];
-const refs = [
+const jardinIds = ['9hN46rNP7D1S7PjxuXDr', 'iJ44PUSQtAdz0unBEsq9'];
+const jardinRefs = [
   'IH9IMWCQKoFiejciODwyHhg3R0M7czZ1dSUtKkk6OWhce3VugEV+iqGHLWZTVJJ1mKahXW+vZ5edkpiVfoGZmJdndkOHeZEodYoxipRUlocpPjqkeVGRZTpXfG42TzEfQno6ZjFOKH17GycwlI6giol7VSMWN2hXSIl8jothoqOzj8HEoK2Rlnt2PGJGa4FUhJxugXc9KbrW07jBz8W5f4p4eXZ+c3WAeohOf3ETACGd39bKnKtrcnVONzQcIyUfMUFWRUxOEwA8SX9ZTSEaFggKBgUDAwgNDBcAADdeEgIAGzEbDw0LAQAKBQUABAUGDwlMJyFPUkIdACgsRxYaDgEMBhMaCCVTMk9pWGdhclFaViYuL2YxTF9oQWBbcYBXiYlrfIRsMmlmY28nGxQkTGWPfmyJgoepjI+OYUdZbixSUTZUKjg1U1FCaVhkc21WYjgfHA8AGF5aZW46NCYLAghGMDRCPUs5O0xENUgZR1yZdjx+iGRZHwsQUYBgfpWKqMKxi0WIdIx9jW1YcG14OAQOUnaslriu1r+ux8CggWc2UCdEO3NbUlcpnIu8trSzvI6wn31ANQAHdE1fdmckgl6empa41UutkTwWAAAAZJ1EKFsIj4y0prG7gGAeAwAAABljcQALG0JuSVBxKzZBAAQEXS03OS0tIBE+PC5pRnABc2ZDXDgeZHZiShsAJRUAAA==',
   'OoNzcENIQVMzQF1hcmtibVRAeylJaGk/P8rTyLPIzm1yQx9EbjBPSIti09LZ4dzFxMuuqlthaXp4YkQsMtijn9/b1aK3msaiqpGOj5ylwms6Od6GoNWPtEiLYIk4nThaen6GqMl9kNfDk8XDx9m6s3tSN1lYZERhVFyFOIiUpODPwbvJ0djYs7YseHJnfIx3czUgHhMbMXLZzdKy0rXWyrCiebSyk5V3opN2PmMuLiJhgWSSj2+do4+aIFqyuMOwraekgZegslpeYJYBMl5hUzQyTRR0f1Z0eJqPrUWao6soSrjKXoBMYx41HhYARj4PX2qfYmhAZ3R4bmm1v52Gj8LIfUMtJUlVCR4JLWQ/P1lGNy4XVyyVfLuZnaicoWEOlp16jmxwUl9WORRZLQUkKFNnrpeYtINKEHZZWF6Nd2WGQzFVNUJaC4w8FmBLmJhjR2w7UII4XUpviT4/TCVGRwSXoZ6vuqFyqjlYThRdX0I1klALGAE0PC0Hbqux07ufwawQmq+HeDBkcIBWJzcDJEYFGq20x5mxfY8AcY6kkHyqYk52bWooP0wC28uesKVIAG1+vmhOal8YVk15ST9Kz8inS6k0EyhaSretlnUhGAFLHG5WpZGukjoIp4F7l45JAgAAADYIDlYlSCB7k4p/h25OFAAAUXo1FF+fk1V7XEFgYCkAXYGee4t1GgRHOjlIAA=='
 ].map(data => Float32Array.from(atob(data), c => c.charCodeAt(0)/255));
-function match(cv) {
-  const face = readFace(cv);
+const fishIds = ['SKsx7WT8wfBnEO6C8mRU'];
+const fishRefs = [
+  'KU9wc1kzKywtKB8dPKGwxLh+bEErLCwnJT4kYKu3sbbHvYNlOC0rLSoqTicfc7GzmZK5tqmUXz4xKy4vL5dJIB9ssre6sryqmohtQEZEMS8xL35PKBhVsL23oqyfkkJfQEpYWTgvLp6LUSUXbK6zvqmkmX5/VkVHWF5GOS8weJBzQh4UdLa1u7eji3RVaUtDUmRKQTg3L3l3bD4fE12ytri5upWJVGdGS1VnTT4+PTSHsq9pIBM3rKKVoKObopyFQD9TZE1DPzk4maSzhRwSJJmndSpepa2lez47T1xQRT49OXmjoqwsFRV7hYqDfKmcspc/OlRXRDk6R0NVL52dqVEYDUR7q7axs5+6lDs/WFU3LC4pRjx2oaSsahwTHWuSlqKxsrF9OEFaUDopLSw4V6WfpYwKGQBzg5ymqayYbDxBTUY1KisuLTSVpJqMIBMAXWmYrqa1jnQ0PUxGMicmKCY4YqKifSsMAgxniZ6lk4x3OENMQzAmJygpITKRjn82AQsALGOPmoR3gT48Rz4pISEnKDpIdXt1CgwAC017gn5ydTk3PDYnHiAiKFtpiy4GAQApX25sbWs0NDI2IB8kMicQRVYBBQAHQ19raXEzKTM5Ix0kJikCdg0CAQAuYHtUZSgjLDMtHDA4OjMABAAMP1lJRyobIjEwT1INAAAAHjlCQicSGlc+AgAABBw1LSkQAA=='
+].map(data => Float32Array.from(atob(data), c => c.charCodeAt(0)/255));
+function match(cv, amber) {
+  const face = readFace(cv, amber);
+  const refs = amber ? fishRefs : jardinRefs, ids = amber ? fishIds : jardinIds;
   if (!face) return null;
   const test = new Float32Array(points.length);
-  let best = .64, faceId = null;
+  let best = amber ? .76 : .64, faceId = null;
   for(const flip of [0,180]) for(let d=-15;d<=15;d+=3) {
     const theta = face.angle+(flip+d)*Math.PI/180;
     for (const scale of [.92,1,1.08]) for (const x of [-.07,0,.07]) for (const y of [-.07,0,.07]) {
@@ -86,5 +96,6 @@ function match(cv) {
   }
   return faceId;
 }
-window.JardinStone = Object.freeze({ match });
+window.JardinStone = Object.freeze({ match: cv => match(cv, false) });
+window.FishStone = Object.freeze({ match: cv => match(cv, true) });
 })();

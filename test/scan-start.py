@@ -8,6 +8,7 @@ from playwright.async_api import async_playwright, expect
 site = runpy.run_path('test/owner-views.py')['site']
 FRONT = '9hN46rNP7D1S7PjxuXDr'
 BACK = 'iJ44PUSQtAdz0unBEsq9'
+FISH = 'SKsx7WT8wfBnEO6C8mRU'
 
 
 async def exercise(browser, origin):
@@ -32,6 +33,7 @@ async def exercise(browser, origin):
             if failed:
                 return await route.fulfill(status=503, json={'error':{'message':'Unavailable'}})
             docs = [{'name':'test/'+FRONT, 'fields':{}},
+                    {'name':'test/'+FISH, 'fields':{}},
                     {'name':'test/'+BACK, 'fields':{'of':{'stringValue': FRONT}}}]
             return await route.fulfill(json={'documents':docs})
         errors.append(url.hostname)
@@ -65,6 +67,26 @@ async def exercise(browser, origin):
     await expect(page.locator('#jardin')).to_be_visible()
     await expect(page.locator('#activateFoundStone')).to_have_count(0)
     assert len(requests)==2
+    film = page.locator('#jardin video')
+    await expect(film).to_have_attribute('src', './video/jardin-ulysse.mp4')
+    await page.locator('#jardinClose').click()
+    # The detected face takes precedence over the venue in the URL.
+    await page.evaluate('''id => {
+      window.JardinStone = {match:()=>null};
+      window.FishStone = {match:()=>id};
+    }''', FISH)
+    await page.locator('#shutter').click()
+    await expect(film).to_have_attribute('src', './video/fish-morjim.mp4')
+    await expect(film).to_have_attribute('aria-label', 'Fish · Morjim Beach')
+    await expect(page.locator('#activateFoundStone')).to_have_count(0)
+    await page.locator('#jardinClose').click()
+    # Full recognition must agree, and sold records must never trigger a film.
+    await page.evaluate('''id => JKL.showFound({state:'found',stone:{id,contacts:{},thumb:'',
+       shopState:'sold'},res:{ratio:.79,inl:[1]}})''', FISH)
+    await expect(page.locator('#jardin')).not_to_be_visible()
+    await page.evaluate('''id => JKL.showFound({state:'found',stone:{id,contacts:{},thumb:''},
+       res:{ratio:.79,inl:[1]}})''', FISH)
+    await expect(film).to_have_attribute('src', './video/fish-morjim.mp4')
     await page.locator('#jardinClose').click()
     await page.evaluate("""() => JKL.showFound({state:'found',stone:{id:'other',
        name:'Рынок номер 2',contacts:{},thumb:''},res:{ratio:.75,inl:[1]}})""")
@@ -79,7 +101,7 @@ async def main():
         async with async_playwright() as pw:
             async with await pw.webkit.launch() as browser:
                 await exercise(browser, origin)
-                print('Passed: delayed catalog, guest retry, linked face, unrelated stone')
+                print('Passed: delayed catalog, guest retry, both restaurant films, sold and unrelated stones')
 
 
 if __name__ == '__main__':
