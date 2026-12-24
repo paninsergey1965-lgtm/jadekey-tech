@@ -350,7 +350,7 @@
     "Похоже, этот камень уже есть: «{0}» ({1} совпадений). Всё равно добавить?": "This stone may already exist as “{0}” ({1} matches). Add it anyway?",
     "Не сохранилось:": "Couldn't save:",
     "Память": "Remembrance",
-    "Печенье с советом дня по «Книге перемен» (И цзин): каждый день — одна из 64 гексаграмм, счастливые числа по китайской традиции и китайское слово дня. Личный расчёт по звезде рождения — в режиме «Путь».": "Each day your fortune cookie reveals one of the 64 I Ching hexagrams, lucky numbers and a Chinese word. Open Path for a reading based on your birth star.",
+    "Каждый день в печенье тебя ждут совет по «Книге перемен» и китайское слово дня. Личный расчёт по звезде рождения — в режиме «Путь».": "Each day your fortune cookie reveals advice from the I Ching and a Chinese word. Open Path for a reading based on your birth star.",
     "Каждый день — новое послание о любви.": "A new love note every day.",
     "Лунный календарь: каждый день — лунные сутки с символом, фаза Луны и её знак, что сегодня хорошо делать и что лучше отложить. По дате рождения — твой лунный день рождения.": "A daily lunar calendar with today's lunar day, symbol, phase and sign, plus suggestions for what to do or put off. Enter your date of birth to find your lunar birthday.",
     "Западная астрология: каждый день — планета дня, её камень и цвет, пожелание и совет. По дате рождения — твой знак и твой камень.": "Each day brings a planet, a stone, a colour, a wish and a tip. Your date of birth reveals your zodiac sign and its stone.",
